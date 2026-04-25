@@ -16,6 +16,15 @@
     "dev": {
       "cache": false,
       "persistent": true
+    },
+    "android": {
+      "cache": false
+    },
+    "ios": {
+      "cache": false
+    },
+    "start": {
+      "cache": false
     }
   }
 }
