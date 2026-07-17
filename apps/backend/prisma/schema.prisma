@@ -3,11 +3,111 @@
 
 // Get a free hosted Postgres database in seconds: `npx create-db`
 
-generator client {
-  provider = "prisma-client"
-  output   = "../src/generated/prisma"
-}
-
 datasource db {
   provider = "postgresql"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// ==========================================
+// 1. MASTER REGISTRIES (Dropdown Options)
+// ==========================================
+
+model Truck {
+  id        String   @id // e.g., "TN01AB1234"
+  createdAt DateTime @default(now())
+  trips     Trip[]
+}
+
+model BusinessParty {
+  id        String    @id // Unique Name (e.g., "Ram Traders", "City Mart")
+  type      PartyType // Supplier, Seller, or Both
+  createdAt DateTime  @default(now())
+
+  // Relations to track transactions across roles
+  supplierATrips Trip[] @relation("SupplierA")
+  supplierBTrips Trip[] @relation("SupplierB")
+  sellerATrips   Trip[] @relation("SellerA")
+  sellerBTrips   Trip[] @relation("SellerB")
+}
+
+model Agent {
+  id        String    @id // Unique Name (e.g., "Broker X", "Agent P")
+  createdAt DateTime  @default(now())
+
+  // Relations tracking commissions earned per assignment leg
+  supAAgentTrips Trip[] @relation("SupAAgent")
+  supBAgentTrips Trip[] @relation("SupBAgent")
+  selAAgentTrips Trip[] @relation("SelAAgent")
+  selBAgentTrips Trip[] @relation("SelBAgent")
+}
+
+// ==========================================
+// 2. MAIN LOGISTICS TRANSACTION ENGINE
+// ==========================================
+
+model Trip {
+  id        Int      @id @default(autoincrement())
+  slNo      Int?     // Matches the spreadsheet index sequence
+  tripDate  DateTime // e.g., 2024-01-05
+
+  // Truck Assignment Link
+  truckNo   String
+  truck     Truck    @relation(fields: [truckNo], references: [id])
+
+  // --- SUPPLIER A (Buying Leg 1) ---
+  supplierAName String
+  supplierA     BusinessParty @relation("SupplierA", fields: [supplierAName], references: [id])
+  supAAgentName String
+  supAAgent     Agent         @relation("SupAAgent", fields: [supAAgentName], references: [id])
+  supAWeight    Decimal       @db.Decimal(10, 2) // Kg
+  supARate      Decimal       @db.Decimal(10, 2) // ₹/Kg
+  supAComm      Decimal       @db.Decimal(10, 2) // ₹
+
+  // --- SUPPLIER B (Buying Leg 2 - Optional) ---
+  supplierBName String?
+  supplierB     BusinessParty? @relation("SupplierB", fields: [supplierBName], references: [id])
+  supBAgentName String?
+  supBAgent     Agent?         @relation("SupBAgent", fields: [supBAgentName], references: [id])
+  supBWeight    Decimal        @default(0) @db.Decimal(10, 2)
+  supBRate      Decimal        @default(0) @db.Decimal(10, 2)
+  supBComm      Decimal        @default(0) @db.Decimal(10, 2)
+
+  // --- SELLER A (Selling Leg 1) ---
+  sellerAName   String
+  sellerA       BusinessParty @relation("SellerA", fields: [sellerAName], references: [id])
+  selAAgentName String
+  selAAgent     Agent         @relation("SelAAgent", fields: [selAAgentName], references: [id])
+  selAWeight    Decimal       @db.Decimal(10, 2)
+  selARate      Decimal       @db.Decimal(10, 2)
+  selAComm      Decimal       @db.Decimal(10, 2)
+
+  // --- SELLER B (Selling Leg 2 - Optional) ---
+  sellerBName   String?
+  sellerB       BusinessParty? @relation("SellerB", fields: [sellerBName], references: [id])
+  selBAgentName String?
+  selBAgent     Agent?         @relation("SelBAgent", fields: [selBAgentName], references: [id])
+  selBWeight    Decimal        @default(0) @db.Decimal(10, 2)
+  selBRate      Decimal        @default(0) @db.Decimal(10, 2)
+  selBComm      Decimal        @default(0) @db.Decimal(10, 2)
+
+  // --- FIX OVERHEAD EXPENSES ---
+  transportAmount Decimal @db.Decimal(10, 2)
+  otherCosts      Decimal @db.Decimal(10, 2)
+
+  // --- AUDITING TIMESTAMPS ---
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ==========================================
+// 3. ENUMS & ENFORCEABLE TYPE SYSTEM
+// ==========================================
+
+enum PartyType {
+  SUPPLIER
+  SELLER
+  BOTH
 }
