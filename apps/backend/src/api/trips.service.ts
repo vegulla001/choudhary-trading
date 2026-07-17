@@ -54,4 +54,20 @@ export class TripsService {
       });
     });
   }
+  async getTripWithMetrics(tripId: number) {
+    const trip = await this.prisma.trip.findUnique({
+      where: { id: tripId },
+      include: { sources: true, destinations: true, commissions: true },
+    });
+
+    if (!trip) return null;
+
+    // Calculation logic
+    const totalRevenue = trip.destinations.reduce((s, d) => s + Number(d.weight) * Number(d.rate), 0);
+    const supplyCost = trip.sources.reduce((s, src) => s + Number(src.weight) * Number(src.rate), 0);
+    const commissions = trip.commissions.reduce((s, c) => s + Number(c.amount), 0);
+    const netPL = totalRevenue - supplyCost - commissions - Number(trip.transportAmount) - Number(trip.otherCosts);
+
+    return { ...trip, totalRevenue, supplyCost, commissions, netPL };
+  }
 }
