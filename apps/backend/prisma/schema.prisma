@@ -15,6 +15,46 @@ generator client {
 // 1. MASTER REGISTRIES (Dropdown Options)
 // ==========================================
 
+enum Role {
+  ADMIN
+  OPERATOR
+  MANAGER
+}
+
+model User {
+  id           Int       @id @default(autoincrement())
+  username     String    @unique
+  email        String    @unique
+  phone        String?   @unique @db.VarChar(10)
+  passwordHash String
+
+  firstName    String
+  lastName     String?
+
+  role         Role      @default(OPERATOR)
+  isActive     Boolean   @default(true)
+
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  sessions     Session[]
+
+  @@map("users")
+}
+
+model Session {
+  id         String   @id @default(uuid())
+  userId     Int
+  token      String   @unique
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
 model Truck {
   id        String   @id // e.g., "TN01AB1234"
   createdAt DateTime @default(now())
