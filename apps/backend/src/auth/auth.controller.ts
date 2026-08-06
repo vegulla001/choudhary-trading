@@ -7,13 +7,15 @@ import {
   Post,
   Req,
   Res,
-  UnauthorizedException,
+  UseGuards,
 } from "@nestjs/common";
-import { Request, Response } from "express";
+import { Response } from "express";
 
 import { AuthService } from "./auth.service";
 import { RegisterDto } from "./dto/register.dto";
 import { LoginDto } from "./dto/login.dto";
+import { AuthRequest } from "./interfaces/auth-user.interface";
+import { SessionGuard } from "./guards/session.guard";
 
 @Controller("auth")
 export class AuthController {
@@ -46,27 +48,19 @@ export class AuthController {
   }
 
   @Get("me")
-  async me(@Req() req: Request) {
-    const token = req.cookies?.session;
-
-    if (!token) {
-      throw new UnauthorizedException("Not authenticated");
-    }
-
-    return this.authService.getCurrentUser(token);
+  @UseGuards(SessionGuard)
+  me(@Req() req: AuthRequest) {
+    return req.user;
   }
 
   @Post("logout")
+  @UseGuards(SessionGuard)
   @HttpCode(HttpStatus.OK)
   async logout(
-    @Req() req: Request,
+    @Req() req: AuthRequest,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const token = req.cookies?.session;
-
-    if (token) {
-      await this.authService.logout(token);
-    }
+    await this.authService.logout(req.cookies.session);
 
     res.clearCookie("session");
 
