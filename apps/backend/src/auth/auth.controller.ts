@@ -12,25 +12,29 @@ import {
 import { Response } from "express";
 
 import { AuthService } from "./auth.service";
-import { RegisterDto } from "./dto/register.dto";
-import { LoginDto } from "./dto/login.dto";
+import { RegisterDto, RegisterSchema } from "./dto/register.dto";
+import { LoginDto, LoginSchema } from "./dto/login.dto";
 import { AuthRequest } from "./interfaces/auth-user.interface";
 import { SessionGuard } from "./guards/session.guard";
 import { CurrentUser } from "./decorators/roles.decorator.ts";
+import { ZodValidationPipe } from "../common/pipes/zod-validation.pipe";
 
 @Controller("auth")
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Post("register")
-  async register(@Body() dto: RegisterDto) {
+  async register(
+    @Body(new ZodValidationPipe(RegisterSchema))
+    dto: RegisterDto,
+  ) {
     return this.authService.register(dto);
   }
 
   @Post("login")
   @HttpCode(HttpStatus.OK)
   async login(
-    @Body() dto: LoginDto,
+    @Body(new ZodValidationPipe(LoginSchema)) dto: LoginDto,
     @Res({ passthrough: true }) res: Response,
   ) {
     const result = await this.authService.login(dto);
