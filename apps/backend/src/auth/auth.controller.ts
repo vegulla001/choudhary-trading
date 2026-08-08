@@ -16,6 +16,7 @@ import { RegisterDto } from "./dto/register.dto";
 import { LoginDto } from "./dto/login.dto";
 import { AuthRequest } from "./interfaces/auth-user.interface";
 import { SessionGuard } from "./guards/session.guard";
+import { CurrentUser } from "./decorators/roles.decorator.ts";
 
 @Controller("auth")
 export class AuthController {
@@ -49,8 +50,8 @@ export class AuthController {
 
   @Get("me")
   @UseGuards(SessionGuard)
-  me(@Req() req: AuthRequest) {
-    return req.user;
+  me(@CurrentUser() user: AuthRequest["user"]) {
+    return user;
   }
 
   @Post("logout")
