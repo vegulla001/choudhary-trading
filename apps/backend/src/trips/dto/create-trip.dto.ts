@@ -20,3 +20,64 @@ export const CreateTripSchema = z.object({
 });
 
 export type CreateTripDto = z.infer<typeof CreateTripSchema>;
+
+export const CreateTripSourceSchema = z.object({
+  partyId: z
+    .number()
+    .int()
+    .positive("Party ID must be a positive number"),
+
+  weight: z
+    .number()
+    .positive("Weight must be greater than zero"),
+
+  rate: z
+    .number()
+    .nonnegative("Rate cannot be negative"),
+
+  label: z
+    .string()
+    .trim()
+    .min(1, "Label is required")
+    .max(100, "Label is too long"),
+});
+
+export type CreateTripSourceDto = z.infer<
+  typeof CreateTripSourceSchema
+>;
+
+export const UpdateTripSourceSchema = z
+  .object({
+    partyId: z
+      .number()
+      .int()
+      .positive()
+      .optional(),
+
+    weight: z
+      .number()
+      .positive("Weight must be greater than zero")
+      .optional(),
+
+    rate: z
+      .number()
+      .nonnegative("Rate cannot be negative")
+      .optional(),
+
+    label: z
+      .string()
+      .trim()
+      .min(1, "Label cannot be empty")
+      .max(100, "Label is too long")
+      .optional(),
+  })
+  .refine(
+    (data) => Object.keys(data).length > 0,
+    {
+      message: "At least one field is required",
+    },
+  );
+
+export type UpdateTripSourceDto = z.infer<
+  typeof UpdateTripSourceSchema
+>;

@@ -1,9 +1,11 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseIntPipe,
+  Patch,
   Post,
   Req,
   UseGuards,
@@ -14,6 +16,10 @@ import { TripsService } from "./trips.service";
 import {
   CreateTripDto,
   CreateTripSchema,
+  CreateTripSourceDto,
+  CreateTripSourceSchema,
+  UpdateTripSourceDto,
+  UpdateTripSourceSchema,
 } from "./dto/create-trip.dto";
 
 import { ZodValidationPipe } from "../common/pipes/zod-validation.pipe";
@@ -69,6 +75,104 @@ export class TripsController {
     userId: number,
   ) {
     return this.tripsService.findByUser(userId);
+  }
+
+  // ==========================================
+  // ADD SUPPLIER TO TRIP
+  // ==========================================
+
+  @Post(":tripId/sources")
+  async addSource(
+    @Param("tripId", ParseIntPipe)
+    tripId: number,
+
+    @Body(
+      new ZodValidationPipe(
+        CreateTripSourceSchema,
+      ),
+    )
+    dto: CreateTripSourceDto,
+  ) {
+    return this.tripsService.addSource(
+      tripId,
+      dto,
+    );
+  }
+
+  // ==========================================
+  // GET ALL SUPPLIERS FOR TRIP
+  // ==========================================
+
+  @Get(":tripId/sources")
+  async findSources(
+    @Param("tripId", ParseIntPipe)
+    tripId: number,
+  ) {
+    return this.tripsService.findSources(
+      tripId,
+    );
+  }
+
+  // ==========================================
+  // GET ONE SUPPLIER FROM TRIP
+  // ==========================================
+
+  @Get(":tripId/sources/:sourceId")
+  async findSource(
+    @Param("tripId", ParseIntPipe)
+    tripId: number,
+
+    @Param("sourceId", ParseIntPipe)
+    sourceId: number,
+  ) {
+    return this.tripsService.findSource(
+      tripId,
+      sourceId,
+    );
+  }
+
+  // ==========================================
+  // UPDATE SUPPLIER
+  // ==========================================
+
+  @Patch(":tripId/sources/:sourceId")
+  async updateSource(
+    @Param("tripId", ParseIntPipe)
+    tripId: number,
+
+    @Param("sourceId", ParseIntPipe)
+    sourceId: number,
+
+    @Body(
+      new ZodValidationPipe(
+        UpdateTripSourceSchema,
+      ),
+    )
+    dto: UpdateTripSourceDto,
+  ) {
+    return this.tripsService.updateSource(
+      tripId,
+      sourceId,
+      dto,
+    );
+  }
+
+  // ==========================================
+  // DELETE SUPPLIER FROM TRIP
+  // ==========================================
+
+  @Delete(":tripId/sources/:sourceId")
+  async removeSource(
+    @Param("tripId", ParseIntPipe)
+    tripId: number,
+
+    @Param("sourceId", ParseIntPipe)
+    sourceId: number,
+  ) {
+    return this.tripsService.removeSource(
+      tripId,
+      sourceId,
+    );
   }
 
   // ==========================================

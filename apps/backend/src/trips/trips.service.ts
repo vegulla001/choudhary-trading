@@ -5,7 +5,7 @@ import {
 } from "@nestjs/common";
 
 import { PrismaService } from "../prisma/prisma.service";
-import { CreateTripDto } from "./dto/create-trip.dto";
+import { CreateTripDto, CreateTripSourceDto, UpdateTripSourceDto } from "./dto/create-trip.dto";
 
 @Injectable()
 export class TripsService {
@@ -277,6 +277,240 @@ export class TripsService {
     return {
       user,
       trips,
+    };
+  }
+
+  // ==========================================
+  // ADD SUPPLIER / TRIP SOURCE
+  // ==========================================
+
+  async addSource(
+    tripId: number,
+    dto: CreateTripSourceDto,
+  ) {
+    // 1. Check trip
+    const trip = await this.prisma.trip.findUnique({
+      where: {
+        id: tripId,
+      },
+    });
+
+    if (!trip) {
+      throw new NotFoundException("Trip not found");
+    }
+
+    // 2. Check business party
+    const party = await this.prisma.businessParty.findUnique({
+      where: {
+        id: dto.partyId,
+      },
+    });
+
+    if (!party) {
+      throw new NotFoundException(
+        "Business party not found",
+      );
+    }
+
+    // 3. Make sure party can act as supplier
+    if (
+      party.type !== "SUPPLIER" &&
+      party.type !== "BOTH"
+    ) {
+      throw new BadRequestException(
+        "This business party is not a supplier",
+      );
+    }
+
+    // 4. Create TripSource
+    return this.prisma.tripSource.create({
+      data: {
+        tripId,
+        partyId: dto.partyId,
+        weight: dto.weight,
+        rate: dto.rate,
+        label: dto.label,
+      },
+
+      include: {
+        supplier: true,
+        trip: {
+          select: {
+            id: true,
+            tripDate: true,
+          },
+        },
+      },
+    });
+  }
+
+  // ==========================================
+  // GET ALL SOURCES FOR TRIP
+  // ==========================================
+
+  async findSources(tripId: number) {
+    const trip = await this.prisma.trip.findUnique({
+      where: {
+        id: tripId,
+      },
+    });
+
+    if (!trip) {
+      throw new NotFoundException("Trip not found");
+    }
+
+    return this.prisma.tripSource.findMany({
+      where: {
+        tripId,
+      },
+
+      include: {
+        supplier: true,
+      },
+
+      orderBy: {
+        id: "asc",
+      },
+    });
+  }
+
+  // ==========================================
+  // GET ONE SOURCE
+  // ==========================================
+
+  async findSource(
+    tripId: number,
+    sourceId: number,
+  ) {
+    const source =
+      await this.prisma.tripSource.findFirst({
+        where: {
+          id: sourceId,
+          tripId,
+        },
+
+        include: {
+          supplier: true,
+        },
+      });
+
+    if (!source) {
+      throw new NotFoundException(
+        "Trip source not found",
+      );
+    }
+
+    return source;
+  }
+
+  // ==========================================
+  // UPDATE SOURCE
+  // ==========================================
+
+  async updateSource(
+    tripId: number,
+    sourceId: number,
+    dto: UpdateTripSourceDto,
+  ) {
+    const source =
+      await this.prisma.tripSource.findFirst({
+        where: {
+          id: sourceId,
+          tripId,
+        },
+      });
+
+    if (!source) {
+      throw new NotFoundException(
+        "Trip source not found",
+      );
+    }
+
+    // If partyId is being changed,
+    // verify the new party exists and is a supplier.
+    if (dto.partyId !== undefined) {
+      const party =
+        await this.prisma.businessParty.findUnique({
+          where: {
+            id: dto.partyId,
+          },
+        });
+
+      if (!party) {
+        throw new NotFoundException(
+          "Business party not found",
+        );
+      }
+
+      if (
+        party.type !== "SUPPLIER" &&
+        party.type !== "BOTH"
+      ) {
+        throw new BadRequestException(
+          "This business party is not a supplier",
+        );
+      }
+    }
+
+    return this.prisma.tripSource.update({
+      where: {
+        id: sourceId,
+      },
+
+      data: {
+        ...(dto.partyId !== undefined && {
+          partyId: dto.partyId,
+        }),
+
+        ...(dto.weight !== undefined && {
+          weight: dto.weight,
+        }),
+
+        ...(dto.rate !== undefined && {
+          rate: dto.rate,
+        }),
+
+        ...(dto.label !== undefined && {
+          label: dto.label,
+        }),
+      },
+
+      include: {
+        supplier: true,
+      },
+    });
+  }
+
+  // ==========================================
+  // DELETE SOURCE
+  // ==========================================
+
+  async removeSource(
+    tripId: number,
+    sourceId: number,
+  ) {
+    const source =
+      await this.prisma.tripSource.findFirst({
+        where: {
+          id: sourceId,
+          tripId,
+        },
+      });
+
+    if (!source) {
+      throw new NotFoundException(
+        "Trip source not found",
+      );
+    }
+
+    await this.prisma.tripSource.delete({
+      where: {
+        id: sourceId,
+      },
+    });
+
+    return {
+      message: "Trip source deleted successfully",
     };
   }
 }
