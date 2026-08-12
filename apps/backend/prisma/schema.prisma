@@ -39,6 +39,9 @@ model User {
 
   sessions     Session[]
 
+  createdTrips Trip[]   @relation("TripCreatedBy")
+  updatedTrips Trip[]   @relation("TripUpdatedBy")
+
   @@map("users")
 }
 
@@ -56,9 +59,10 @@ model Session {
 }
 
 model Truck {
-  id        String   @id // e.g., "TN01AB1234"
-  createdAt DateTime @default(now())
-  trips     Trip[]
+  id           Int      @id @default(autoincrement())
+  registration String   @unique
+  createdAt    DateTime @default(now())
+  trips        Trip[]
 }
 
 model BusinessParty {
@@ -83,24 +87,28 @@ model Agent {
 // ==========================================
 
 model Trip {
-  id              Int               @id @default(autoincrement())
-  slNo            Int?              // Matches spreadsheet serial indexing
-  tripDate        DateTime          // e.g., 2024-01-05
-  truckNo         String
-  truck           Truck             @relation(fields: [truckNo], references: [id])
+  id              Int      @id @default(autoincrement())
+  slNo            Int?
+  tripDate        DateTime
 
-  // --- N-TIER TRANSACTIONAL RELATIONSHIPS ---
-  sources         TripSource[]      // Supports N Suppliers
-  destinations    TripDestination[] // Supports N Sellers
-  commissions     TripCommission[]  // Supports N Agents/Brokers
+  truckId         Int
+  truck           Truck    @relation(fields: [truckId], references: [id])
 
-  // --- FIXED TRIP OVERHEADS ---
-  transportAmount Decimal           @db.Decimal(10, 2)
-  otherCosts      Decimal           @db.Decimal(10, 2)
+  createdById     Int
+  createdBy       User     @relation("TripCreatedBy", fields: [createdById], references: [id])
 
-  // --- AUDITING TIMESTAMPS ---
-  createdAt       DateTime          @default(now())
-  updatedAt       DateTime          @updatedAt
+  updatedById     Int?
+  updatedBy       User?    @relation("TripUpdatedBy", fields: [updatedById], references: [id])
+
+  sources         TripSource[]
+  destinations    TripDestination[]
+  commissions     TripCommission[]
+
+  transportAmount Decimal  @db.Decimal(10, 2)
+  otherCosts      Decimal  @db.Decimal(10, 2)
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 }
 
 // ==========================================

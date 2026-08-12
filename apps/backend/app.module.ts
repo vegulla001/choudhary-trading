@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { PrismaModule } from './src/prisma/prisma.module';
-import { TripsModule } from './src/api/trips.module';
+import { TripsModule } from './src/trucks/trips.module';
 import { AuthModule } from './src/auth/auth.module';
 import { UsersModule } from './src/users/users.module';
 
