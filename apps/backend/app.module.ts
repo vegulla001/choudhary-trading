@@ -4,9 +4,17 @@ import { TripsModule } from './src/trips/trips.module';
 import { AuthModule } from './src/auth/auth.module';
 import { UsersModule } from './src/users/users.module';
 import { TrucksModule } from './src/trucks/trucks.module';
+import { BusinessPartiesModule } from './src/business-parties/business-parties.module';
 
 @Module({
-  imports: [PrismaModule,AuthModule,UsersModule,TrucksModule,TripsModule], // Hooks up your Postgres layer and trip routes
+  imports: [
+    PrismaModule,
+    AuthModule,
+    UsersModule,
+    TrucksModule,
+    TripsModule,
+    BusinessPartiesModule
+  ],
   controllers: [],
   providers: [],
 })

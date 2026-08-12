@@ -66,11 +66,13 @@ model Truck {
 }
 
 model BusinessParty {
-  id        String            @id // Unique Name (e.g., "Ram Traders", "City Mart")
-  type      PartyType         // SUPPLIER, SELLER, or BOTH
-  createdAt DateTime          @default(now())
+  id        Int       @id @default(autoincrement())
+  name      String    @unique
+  type      PartyType
+  phone     String?
+  address   String?
+  createdAt DateTime  @default(now())
 
-  // Relations mapping transactions dynamically
   supplyLegs      TripSource[]
   destinationLegs TripDestination[]
   commissions     TripCommission[]
@@ -120,8 +122,8 @@ model TripSource {
   tripId     Int
   trip       Trip          @relation(fields: [tripId], references: [id], onDelete: Cascade)
   
-  partyName  String        // e.g., "Ram Traders"
-  supplier   BusinessParty @relation(fields: [partyName], references: [id])
+  partyId    Int
+  supplier   BusinessParty @relation(fields: [partyId], references: [id])
   
   weight     Decimal       @db.Decimal(10, 2) // Weight (Kg)
   rate       Decimal       @db.Decimal(10, 2) // Rate (₹/Kg)
@@ -133,8 +135,8 @@ model TripDestination {
   tripId     Int
   trip       Trip          @relation(fields: [tripId], references: [id], onDelete: Cascade)
   
-  partyName  String        // e.g., "City Mart"
-  seller     BusinessParty @relation(fields: [partyName], references: [id])
+  partyId    Int
+  seller     BusinessParty @relation(fields: [partyId], references: [id])
   
   weight     Decimal       @db.Decimal(10, 2) // Weight (Kg)
   rate       Decimal       @db.Decimal(10, 2) // Rate (₹/Kg)
@@ -151,8 +153,8 @@ model TripCommission {
   
   role            CommissionRole // SUPPLIER_AGENT or SELLER_AGENT
   
-  partyName       String         // The business party this commission relates to
-  associatedParty BusinessParty  @relation(fields: [partyName], references: [id])
+  partyId         Int
+  associatedParty BusinessParty @relation(fields: [partyId], references: [id])
   
   amount          Decimal        @db.Decimal(10, 2) // Commission payout (₹)
   sourceLeg       String         // e.g., "Supplier A", "Seller B"
