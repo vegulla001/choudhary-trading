@@ -1,73 +1,282 @@
-import { Injectable } from '@nestjs/common';
-import { PrismaService } from '../prisma/prisma.service';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
+
+import { PrismaService } from "../prisma/prisma.service";
+import { CreateTripDto } from "./dto/create-trip.dto";
 
 @Injectable()
 export class TripsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) {}
 
-  async saveComplexTrip(data: any) {
-    return this.prisma.$transaction(async (tx) => {
-      
-      // 1. Look up the most recently created trip record to read its slNo [source: 1]
-      const lastTrip = await tx.trip.findFirst({
-        orderBy: { slNo: 'desc' },
-        select: { slNo: true },
-      });
+  // ==========================================
+  // CREATE TRIP
+  // ==========================================
 
-      // 2. Increment the value by 1, or fall back to 1 if the table is completely empty
-      const nextSlNo = lastTrip && lastTrip.slNo ? lastTrip.slNo + 1 : 1;
+  async create(dto: CreateTripDto, userId: number) {
+    const user = await this.prisma.user.findUnique({
+      where: {
+        id: userId,
+      },
+    });
 
-      // 3. Inject the calculated sequence straight into the write execution block
-      return tx.trip.create({
+    if (!user) {
+      throw new NotFoundException("User not found");
+    }
+
+    const truck = await this.prisma.truck.findUnique({
+      where: {
+        id: dto.truckId,
+      },
+    });
+
+    if (!truck) {
+      throw new NotFoundException("Truck not found");
+    }
+
+    try {
+      return await this.prisma.trip.create({
         data: {
-          slNo: nextSlNo, // Automatically assigned sequential number
-          tripDate: new Date(data.tripDate),
-          truckNo: data.truckNo,
-          transportAmount: data.transportAmount,
-          otherCosts: data.otherCosts,
-          sources: {
-            create: data.sources.map((src: any) => ({
-              partyName: src.partyName,
-              weight: src.weight,
-              rate: src.rate,
-              label: src.label,
-            })),
+          tripDate: dto.tripDate,
+          truckId: dto.truckId,
+          transportAmount: dto.transportAmount,
+          otherCosts: dto.otherCosts,
+
+          createdById: userId,
+          updatedById: null,
+        },
+
+        include: {
+          truck: true,
+
+          createdBy: {
+            select: {
+              id: true,
+              username: true,
+              email: true,
+              firstName: true,
+              lastName: true,
+              role: true,
+            },
           },
-          destinations: {
-            create: data.destinations.map((dest: any) => ({
-              partyName: dest.partyName,
-              weight: dest.weight,
-              rate: dest.rate,
-              label: dest.label,
-            })),
-          },
-          commissions: {
-            create: data.commissions.map((comm: any) => ({
-              agentName: comm.agentName,
-              role: comm.role,
-              partyName: comm.partyName,
-              amount: comm.amount,
-              sourceLeg: comm.sourceLeg,
-            })),
+
+          updatedBy: {
+            select: {
+              id: true,
+              username: true,
+              email: true,
+              firstName: true,
+              lastName: true,
+              role: true,
+            },
           },
         },
       });
+    } catch (error) {
+      console.error("Create trip error:", error);
+
+      throw new BadRequestException("Unable to create trip");
+    }
+  }
+
+  // ==========================================
+  // GET ALL TRIPS
+  // ==========================================
+
+  async findAll() {
+    return this.prisma.trip.findMany({
+      include: {
+        truck: true,
+
+        createdBy: {
+          select: {
+            id: true,
+            username: true,
+            firstName: true,
+            lastName: true,
+            role: true,
+          },
+        },
+
+        updatedBy: {
+          select: {
+            id: true,
+            username: true,
+            firstName: true,
+            lastName: true,
+            role: true,
+          },
+        },
+      },
+
+      orderBy: {
+        tripDate: "desc",
+      },
     });
   }
-  async getTripWithMetrics(tripId: number) {
+
+  // ==========================================
+  // GET ONE TRIP
+  // ==========================================
+
+  async findOne(id: number) {
     const trip = await this.prisma.trip.findUnique({
-      where: { id: tripId },
-      include: { sources: true, destinations: true, commissions: true },
+      where: {
+        id,
+      },
+
+      include: {
+        truck: true,
+
+        createdBy: {
+          select: {
+            id: true,
+            username: true,
+            firstName: true,
+            lastName: true,
+            role: true,
+          },
+        },
+
+        updatedBy: {
+          select: {
+            id: true,
+            username: true,
+            firstName: true,
+            lastName: true,
+            role: true,
+          },
+        },
+
+        sources: {
+          include: {
+            supplier: true,
+          },
+        },
+
+        destinations: {
+          include: {
+            seller: true,
+          },
+        },
+
+        commissions: {
+          include: {
+            agent: true,
+            associatedParty: true,
+          },
+        },
+      },
     });
 
-    if (!trip) return null;
+    if (!trip) {
+      throw new NotFoundException("Trip not found");
+    }
 
-    // Calculation logic
-    const totalRevenue = trip.destinations.reduce((s, d) => s + Number(d.weight) * Number(d.rate), 0);
-    const supplyCost = trip.sources.reduce((s, src) => s + Number(src.weight) * Number(src.rate), 0);
-    const commissions = trip.commissions.reduce((s, c) => s + Number(c.amount), 0);
-    const netPL = totalRevenue - supplyCost - commissions - Number(trip.transportAmount) - Number(trip.otherCosts);
+    return trip;
+  }
 
-    return { ...trip, totalRevenue, supplyCost, commissions, netPL };
+  // ==========================================
+  // GET MY TRIPS
+  // ==========================================
+
+  async findMyTrips(userId: number) {
+    return this.prisma.trip.findMany({
+      where: {
+        createdById: userId,
+      },
+
+      include: {
+        truck: true,
+
+        createdBy: {
+          select: {
+            id: true,
+            username: true,
+            firstName: true,
+            lastName: true,
+            role: true,
+          },
+        },
+
+        updatedBy: {
+          select: {
+            id: true,
+            username: true,
+            firstName: true,
+            lastName: true,
+            role: true,
+          },
+        },
+      },
+
+      orderBy: {
+        tripDate: "desc",
+      },
+    });
+  }
+
+  // ==========================================
+  // GET TRIPS CREATED BY A USER
+  // ==========================================
+
+  async findByUser(userId: number) {
+    const user = await this.prisma.user.findUnique({
+      where: {
+        id: userId,
+      },
+
+      select: {
+        id: true,
+        username: true,
+        firstName: true,
+        lastName: true,
+      },
+    });
+
+    if (!user) {
+      throw new NotFoundException("User not found");
+    }
+
+    const trips = await this.prisma.trip.findMany({
+      where: {
+        createdById: userId,
+      },
+
+      include: {
+        truck: true,
+
+        createdBy: {
+          select: {
+            id: true,
+            username: true,
+            firstName: true,
+            lastName: true,
+            role: true,
+          },
+        },
+
+        updatedBy: {
+          select: {
+            id: true,
+            username: true,
+            firstName: true,
+            lastName: true,
+            role: true,
+          },
+        },
+      },
+
+      orderBy: {
+        tripDate: "desc",
+      },
+    });
+
+    return {
+      user,
+      trips,
+    };
   }
 }
