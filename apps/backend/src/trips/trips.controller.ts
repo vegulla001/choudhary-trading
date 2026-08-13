@@ -380,6 +380,20 @@ export class TripsController {
   }
 
   // ==========================================
+  // GET TRIP FINANCIAL SUMMARY
+  // ==========================================
+
+  @Get(":tripId/summary")
+  async getTripSummary(
+    @Param("tripId", ParseIntPipe)
+    tripId: number,
+  ) {
+    return this.tripsService.getTripSummary(
+      tripId,
+    );
+  }
+
+  // ==========================================
   // GET ALL
   // ==========================================
 

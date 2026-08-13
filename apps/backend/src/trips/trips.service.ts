@@ -937,6 +937,10 @@ export class TripsService {
     });
   }
 
+  // ==========================================
+  // REMOVE COMMISSION
+  // ==========================================
+
   async removeCommission(
     tripId: number,
     commissionId: number,
@@ -964,6 +968,143 @@ export class TripsService {
     return {
       message:
         "Trip commission deleted successfully",
+    };
+  }
+
+  // ==========================================
+  // GET TRIP FINANCIAL SUMMARY
+  // ==========================================
+
+  async getTripSummary(tripId: number) {
+    const trip = await this.prisma.trip.findUnique({
+      where: {
+        id: tripId,
+      },
+
+      include: {
+        truck: true,
+        createdBy: {
+          select: {
+            id: true,
+            username: true,
+            firstName: true,
+            lastName: true,
+          },
+        },
+
+        sources: {
+          include: {
+            supplier: true,
+          },
+        },
+
+        destinations: {
+          include: {
+            seller: true,
+          },
+        },
+
+        commissions: {
+          include: {
+            agent: true,
+            associatedParty: true,
+          },
+        },
+      },
+    });
+
+    if (!trip) {
+      throw new NotFoundException("Trip not found");
+    }
+
+    // ------------------------------------------
+    // SUPPLIER TOTAL
+    // ------------------------------------------
+
+    const totalSupplierValue =
+      trip.sources.reduce(
+        (total, source) =>
+          total +
+          Number(source.weight) *
+            Number(source.rate),
+        0,
+      );
+
+    // ------------------------------------------
+    // SELLER TOTAL
+    // ------------------------------------------
+
+    const totalSellerValue =
+      trip.destinations.reduce(
+        (total, destination) =>
+          total +
+          Number(destination.weight) *
+            Number(destination.rate),
+        0,
+      );
+
+    // ------------------------------------------
+    // COMMISSION TOTAL
+    // ------------------------------------------
+
+    const totalCommission =
+      trip.commissions.reduce(
+        (total, commission) =>
+          total + Number(commission.amount),
+        0,
+      );
+
+    // ------------------------------------------
+    // COSTS
+    // ------------------------------------------
+
+    const transportAmount =
+      Number(trip.transportAmount);
+
+    const otherCosts =
+      Number(trip.otherCosts);
+
+    // ------------------------------------------
+    // TOTAL COST
+    // ------------------------------------------
+
+    const totalCosts =
+      totalSupplierValue +
+      transportAmount +
+      otherCosts +
+      totalCommission;
+
+    // ------------------------------------------
+    // GROSS PROFIT
+    // ------------------------------------------
+
+    const profit =
+      totalSellerValue - totalCosts;
+
+    return {
+      tripId: trip.id,
+
+      tripDate: trip.tripDate,
+
+      truck: trip.truck,
+
+      createdBy: trip.createdBy,
+
+      totals: {
+        supplierValue: totalSupplierValue,
+        sellerValue: totalSellerValue,
+        transportAmount,
+        otherCosts,
+        commission: totalCommission,
+        totalCosts,
+        profit,
+      },
+
+      sources: trip.sources,
+
+      destinations: trip.destinations,
+
+      commissions: trip.commissions,
     };
   }
 }
