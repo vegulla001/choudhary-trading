@@ -5,7 +5,7 @@ import {
 } from "@nestjs/common";
 
 import { PrismaService } from "../prisma/prisma.service";
-import { CreateTripDestinationDto, CreateTripDto, CreateTripSourceDto, UpdateTripDestinationDto, UpdateTripSourceDto } from "./dto/create-trip.dto";
+import { CreateTripCommissionDto, CreateTripDestinationDto, CreateTripDto, CreateTripSourceDto, UpdateTripCommissionDto, UpdateTripDestinationDto, UpdateTripSourceDto } from "./dto/create-trip.dto";
 
 @Injectable()
 export class TripsService {
@@ -734,6 +734,236 @@ export class TripsService {
     return {
       message:
         "Trip destination deleted successfully",
+    };
+  }
+
+  // ==========================================
+  // ADD COMMISION FOR TRIP
+  // ==========================================
+
+  async addCommission(
+    tripId: number,
+    dto: CreateTripCommissionDto,
+  ) {
+    const trip = await this.prisma.trip.findUnique({
+      where: {
+        id: tripId,
+      },
+    });
+
+    if (!trip) {
+      throw new NotFoundException("Trip not found");
+    }
+
+    const agent = await this.prisma.agent.findUnique({
+      where: {
+        id: dto.agentId,
+      },
+    });
+
+    if (!agent) {
+      throw new NotFoundException(
+        "Agent not found",
+      );
+    }
+
+    const party =
+      await this.prisma.businessParty.findUnique({
+        where: {
+          id: dto.partyId,
+        },
+      });
+
+    if (!party) {
+      throw new NotFoundException(
+        "Business party not found",
+      );
+    }
+
+    return this.prisma.tripCommission.create({
+      data: {
+        tripId,
+        agentId: dto.agentId,
+        role: dto.role,
+        partyId: dto.partyId,
+        amount: dto.amount,
+        sourceLeg: dto.sourceLeg,
+      },
+
+      include: {
+        agent: true,
+        associatedParty: true,
+      },
+    });
+  }
+
+  // ==========================================
+  // GET ALL COMISSIONS FROM TRIP
+  // ==========================================
+
+  async findCommissions(tripId: number) {
+    const trip = await this.prisma.trip.findUnique({
+      where: {
+        id: tripId,
+      },
+    });
+
+    if (!trip) {
+      throw new NotFoundException("Trip not found");
+    }
+
+    return this.prisma.tripCommission.findMany({
+      where: {
+        tripId,
+      },
+
+      include: {
+        agent: true,
+        associatedParty: true,
+      },
+
+      orderBy: {
+        id: "asc",
+      },
+    });
+  }
+
+  async findCommission(
+    tripId: number,
+    commissionId: number,
+  ) {
+    const commission =
+      await this.prisma.tripCommission.findFirst({
+        where: {
+          id: commissionId,
+          tripId,
+        },
+
+        include: {
+          agent: true,
+          associatedParty: true,
+        },
+      });
+
+    if (!commission) {
+      throw new NotFoundException(
+        "Trip commission not found",
+      );
+    }
+
+    return commission;
+  }
+
+  async updateCommission(
+    tripId: number,
+    commissionId: number,
+    dto: UpdateTripCommissionDto,
+  ) {
+    const commission =
+      await this.prisma.tripCommission.findFirst({
+        where: {
+          id: commissionId,
+          tripId,
+        },
+      });
+
+    if (!commission) {
+      throw new NotFoundException(
+        "Trip commission not found",
+      );
+    }
+
+    if (dto.agentId !== undefined) {
+      const agent =
+        await this.prisma.agent.findUnique({
+          where: {
+            id: dto.agentId,
+          },
+        });
+
+      if (!agent) {
+        throw new NotFoundException(
+          "Agent not found",
+        );
+      }
+    }
+
+    if (dto.partyId !== undefined) {
+      const party =
+        await this.prisma.businessParty.findUnique({
+          where: {
+            id: dto.partyId,
+          },
+        });
+
+      if (!party) {
+        throw new NotFoundException(
+          "Business party not found",
+        );
+      }
+    }
+
+    return this.prisma.tripCommission.update({
+      where: {
+        id: commissionId,
+      },
+
+      data: {
+        ...(dto.agentId !== undefined && {
+          agentId: dto.agentId,
+        }),
+
+        ...(dto.role !== undefined && {
+          role: dto.role,
+        }),
+
+        ...(dto.partyId !== undefined && {
+          partyId: dto.partyId,
+        }),
+
+        ...(dto.amount !== undefined && {
+          amount: dto.amount,
+        }),
+
+        ...(dto.sourceLeg !== undefined && {
+          sourceLeg: dto.sourceLeg,
+        }),
+      },
+
+      include: {
+        agent: true,
+        associatedParty: true,
+      },
+    });
+  }
+
+  async removeCommission(
+    tripId: number,
+    commissionId: number,
+  ) {
+    const commission =
+      await this.prisma.tripCommission.findFirst({
+        where: {
+          id: commissionId,
+          tripId,
+        },
+      });
+
+    if (!commission) {
+      throw new NotFoundException(
+        "Trip commission not found",
+      );
+    }
+
+    await this.prisma.tripCommission.delete({
+      where: {
+        id: commissionId,
+      },
+    });
+
+    return {
+      message:
+        "Trip commission deleted successfully",
     };
   }
 }

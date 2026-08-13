@@ -142,3 +142,78 @@ export const UpdateTripDestinationSchema = z
 export type UpdateTripDestinationDto = z.infer<
   typeof UpdateTripDestinationSchema
 >;
+
+export const CreateTripCommissionSchema = z.object({
+  agentId: z
+    .number()
+    .int()
+    .positive(),
+
+  role: z.enum([
+    "SUPPLIER_AGENT",
+    "SELLER_AGENT",
+  ]),
+
+  partyId: z
+    .number()
+    .int()
+    .positive(),
+
+  amount: z
+    .number()
+    .nonnegative("Amount cannot be negative"),
+
+  sourceLeg: z
+    .string()
+    .trim()
+    .min(1, "Source leg is required")
+    .max(100),
+});
+
+export type CreateTripCommissionDto = z.infer<
+  typeof CreateTripCommissionSchema
+>;
+
+export const UpdateTripCommissionSchema = z
+  .object({
+    agentId: z
+      .number()
+      .int()
+      .positive()
+      .optional(),
+
+    role: z
+      .enum([
+        "SUPPLIER_AGENT",
+        "SELLER_AGENT",
+      ])
+      .optional(),
+
+    partyId: z
+      .number()
+      .int()
+      .positive()
+      .optional(),
+
+    amount: z
+      .number()
+      .nonnegative("Amount cannot be negative")
+      .optional(),
+
+    sourceLeg: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .optional(),
+  })
+  .refine(
+    (data) => Object.keys(data).length > 0,
+    {
+      message: "At least one field is required",
+    },
+  );
+
+export type UpdateTripCommissionDto = z.infer<
+  typeof UpdateTripCommissionSchema
+>;

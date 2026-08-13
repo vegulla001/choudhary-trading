@@ -79,9 +79,12 @@ model BusinessParty {
 }
 
 model Agent {
-  id          String           @id // Unique Name (e.g., "Broker X", "Agent P")
+  id          Int              @id @default(autoincrement())
+  name        String           @unique
+  phone       String?
+  address     String?
   createdAt   DateTime         @default(now())
-  commissions TripCommission[] // Tracks custom agent dashboard rows
+  commissions TripCommission[]
 }
 
 // ==========================================
@@ -144,20 +147,16 @@ model TripDestination {
 }
 
 model TripCommission {
-  id              Int            @id @default(autoincrement())
+  id              Int             @id @default(autoincrement())
   tripId          Int
-  trip            Trip           @relation(fields: [tripId], references: [id], onDelete: Cascade)
-  
-  agentName       String         // e.g., "Broker X"
-  agent           Agent          @relation(fields: [agentName], references: [id])
-  
-  role            CommissionRole // SUPPLIER_AGENT or SELLER_AGENT
-  
+  trip            Trip            @relation(fields: [tripId],references: [id],onDelete: Cascade)
+  agentId         Int
+  agent           Agent           @relation(fields: [agentId],references: [id])
+  role            CommissionRole
   partyId         Int
-  associatedParty BusinessParty @relation(fields: [partyId], references: [id])
-  
-  amount          Decimal        @db.Decimal(10, 2) // Commission payout (₹)
-  sourceLeg       String         // e.g., "Supplier A", "Seller B"
+  associatedParty BusinessParty   @relation(fields: [partyId],references: [id])
+  amount          Decimal         @db.Decimal(10, 2)
+  sourceLeg       String
 }
 
 // ==========================================

@@ -14,12 +14,16 @@ import {
 import { TripsService } from "./trips.service";
 
 import {
+  CreateTripCommissionDto,
+  CreateTripCommissionSchema,
   CreateTripDestinationDto,
   CreateTripDestinationSchema,
   CreateTripDto,
   CreateTripSchema,
   CreateTripSourceDto,
   CreateTripSourceSchema,
+  UpdateTripCommissionDto,
+  UpdateTripCommissionSchema,
   UpdateTripDestinationDto,
   UpdateTripDestinationSchema,
   UpdateTripSourceDto,
@@ -274,6 +278,104 @@ export class TripsController {
     return this.tripsService.removeDestination(
       tripId,
       destinationId,
+    );
+  }
+
+  // ==========================================
+  // CREATE COMMISION
+  // ==========================================
+
+  @Post(":tripId/commissions")
+  async addCommission(
+    @Param("tripId", ParseIntPipe)
+    tripId: number,
+
+    @Body(
+      new ZodValidationPipe(
+        CreateTripCommissionSchema,
+      ),
+    )
+    dto: CreateTripCommissionDto,
+  ) {
+    return this.tripsService.addCommission(
+      tripId,
+      dto,
+    );
+  }
+
+  // ==========================================
+  // FIND COMMISIONS FROM TRIP
+  // ==========================================
+
+  @Get(":tripId/commissions")
+  async findCommissions(
+    @Param("tripId", ParseIntPipe)
+    tripId: number,
+  ) {
+    return this.tripsService.findCommissions(
+      tripId,
+    );
+  }
+
+  // ==========================================
+  // FIND SINGLE COMMISION
+  // ==========================================
+
+  @Get(":tripId/commissions/:commissionId")
+  async findCommission(
+    @Param("tripId", ParseIntPipe)
+    tripId: number,
+
+    @Param("commissionId", ParseIntPipe)
+    commissionId: number,
+  ) {
+    return this.tripsService.findCommission(
+      tripId,
+      commissionId,
+    );
+  }
+
+  // ==========================================
+  // UPDATE COMMISION
+  // ==========================================
+
+  @Patch(":tripId/commissions/:commissionId")
+  async updateCommission(
+    @Param("tripId", ParseIntPipe)
+    tripId: number,
+
+    @Param("commissionId", ParseIntPipe)
+    commissionId: number,
+
+    @Body(
+      new ZodValidationPipe(
+        UpdateTripCommissionSchema,
+      ),
+    )
+    dto: UpdateTripCommissionDto,
+  ) {
+    return this.tripsService.updateCommission(
+      tripId,
+      commissionId,
+      dto,
+    );
+  }
+
+  // ==========================================
+  // DELETE COMMISION
+  // ==========================================
+
+  @Delete(":tripId/commissions/:commissionId")
+  async removeCommission(
+    @Param("tripId", ParseIntPipe)
+    tripId: number,
+
+    @Param("commissionId", ParseIntPipe)
+    commissionId: number,
+  ) {
+    return this.tripsService.removeCommission(
+      tripId,
+      commissionId,
     );
   }
 
