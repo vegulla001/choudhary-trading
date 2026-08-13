@@ -14,10 +14,14 @@ import {
 import { TripsService } from "./trips.service";
 
 import {
+  CreateTripDestinationDto,
+  CreateTripDestinationSchema,
   CreateTripDto,
   CreateTripSchema,
   CreateTripSourceDto,
   CreateTripSourceSchema,
+  UpdateTripDestinationDto,
+  UpdateTripDestinationSchema,
   UpdateTripSourceDto,
   UpdateTripSourceSchema,
 } from "./dto/create-trip.dto";
@@ -172,6 +176,104 @@ export class TripsController {
     return this.tripsService.removeSource(
       tripId,
       sourceId,
+    );
+  }
+
+  // ==========================================
+  // ADD SELLER TO TRIP
+  // ==========================================
+
+  @Post(":tripId/destinations")
+  async addDestination(
+    @Param("tripId", ParseIntPipe)
+    tripId: number,
+
+    @Body(
+      new ZodValidationPipe(
+        CreateTripDestinationSchema,
+      ),
+    )
+    dto: CreateTripDestinationDto,
+  ) {
+    return this.tripsService.addDestination(
+      tripId,
+      dto,
+    );
+  }
+
+  // ==========================================
+  // GET ALL SELLERS FOR TRIP
+  // ==========================================
+
+  @Get(":tripId/destinations")
+  async findDestinations(
+    @Param("tripId", ParseIntPipe)
+    tripId: number,
+  ) {
+    return this.tripsService.findDestinations(
+      tripId,
+    );
+  }
+
+  // ==========================================
+  // GET ONE SELLER
+  // ==========================================
+
+  @Get(":tripId/destinations/:destinationId")
+  async findDestination(
+    @Param("tripId", ParseIntPipe)
+    tripId: number,
+
+    @Param("destinationId", ParseIntPipe)
+    destinationId: number,
+  ) {
+    return this.tripsService.findDestination(
+      tripId,
+      destinationId,
+    );
+  }
+
+  // ==========================================
+  // UPDATE SELLER
+  // ==========================================
+
+  @Patch(":tripId/destinations/:destinationId")
+  async updateDestination(
+    @Param("tripId", ParseIntPipe)
+    tripId: number,
+
+    @Param("destinationId", ParseIntPipe)
+    destinationId: number,
+
+    @Body(
+      new ZodValidationPipe(
+        UpdateTripDestinationSchema,
+      ),
+    )
+    dto: UpdateTripDestinationDto,
+  ) {
+    return this.tripsService.updateDestination(
+      tripId,
+      destinationId,
+      dto,
+    );
+  }
+
+  // ==========================================
+  // DELETE SELLER
+  // ==========================================
+
+  @Delete(":tripId/destinations/:destinationId")
+  async removeDestination(
+    @Param("tripId", ParseIntPipe)
+    tripId: number,
+
+    @Param("destinationId", ParseIntPipe)
+    destinationId: number,
+  ) {
+    return this.tripsService.removeDestination(
+      tripId,
+      destinationId,
     );
   }
 
