@@ -745,27 +745,39 @@ export class TripsService {
     tripId: number,
     dto: CreateTripCommissionDto,
   ) {
-    const trip = await this.prisma.trip.findUnique({
-      where: {
-        id: tripId,
-      },
-    });
+    const trip =
+      await this.prisma.trip.findUnique({
+        where: {
+          id: tripId,
+        },
+      });
 
     if (!trip) {
-      throw new NotFoundException("Trip not found");
+      throw new NotFoundException(
+        "Trip not found",
+      );
     }
 
-    const agent = await this.prisma.agent.findUnique({
-      where: {
-        id: dto.agentId,
-      },
-    });
+    // ------------------------------------------
+    // CHECK AGENT
+    // ------------------------------------------
+
+    const agent =
+      await this.prisma.agent.findUnique({
+        where: {
+          id: dto.agentId,
+        },
+      });
 
     if (!agent) {
       throw new NotFoundException(
         "Agent not found",
       );
     }
+
+    // ------------------------------------------
+    // CHECK BUSINESS PARTY
+    // ------------------------------------------
 
     const party =
       await this.prisma.businessParty.findUnique({
@@ -780,6 +792,69 @@ export class TripsService {
       );
     }
 
+    // ------------------------------------------
+    // SUPPLIER COMMISSION
+    // ------------------------------------------
+
+    if (
+      dto.role === "SUPPLIER_AGENT"
+    ) {
+      const source =
+        await this.prisma.tripSource.findFirst({
+          where: {
+            id: dto.sourceId!,
+            tripId,
+          },
+        });
+
+      if (!source) {
+        throw new NotFoundException(
+          "Trip source not found for this trip",
+        );
+      }
+
+      if (source.partyId !== dto.partyId) {
+        throw new BadRequestException(
+          "Commission party does not match the trip source",
+        );
+      }
+    }
+
+    // ------------------------------------------
+    // SELLER COMMISSION
+    // ------------------------------------------
+
+    if (
+      dto.role === "SELLER_AGENT"
+    ) {
+      const destination =
+        await this.prisma.tripDestination.findFirst({
+          where: {
+            id: dto.destinationId!,
+            tripId,
+          },
+        });
+
+      if (!destination) {
+        throw new NotFoundException(
+          "Trip destination not found for this trip",
+        );
+      }
+
+      if (
+        destination.partyId !==
+        dto.partyId
+      ) {
+        throw new BadRequestException(
+          "Commission party does not match the trip destination",
+        );
+      }
+    }
+
+    // ------------------------------------------
+    // CREATE COMMISSION
+    // ------------------------------------------
+
     return this.prisma.tripCommission.create({
       data: {
         tripId,
@@ -787,12 +862,15 @@ export class TripsService {
         role: dto.role,
         partyId: dto.partyId,
         amount: dto.amount,
-        sourceLeg: dto.sourceLeg,
+        sourceId:dto.sourceId ?? null,
+        destinationId:dto.destinationId ?? null,
       },
 
       include: {
         agent: true,
         associatedParty: true,
+        source: true,
+        destination: true,
       },
     });
   }

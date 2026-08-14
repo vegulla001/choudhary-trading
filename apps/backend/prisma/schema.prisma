@@ -121,42 +121,50 @@ model Trip {
 // ==========================================
 
 model TripSource {
-  id         Int           @id @default(autoincrement())
-  tripId     Int
-  trip       Trip          @relation(fields: [tripId], references: [id], onDelete: Cascade)
-  
-  partyId    Int
-  supplier   BusinessParty @relation(fields: [partyId], references: [id])
-  
-  weight     Decimal       @db.Decimal(10, 2) // Weight (Kg)
-  rate       Decimal       @db.Decimal(10, 2) // Rate (₹/Kg)
-  label      String        // e.g., "Supplier A", "Supplier B", "Supplier C"
+  id       Int    @id @default(autoincrement())
+  tripId   Int
+  trip     Trip   @relation(fields: [tripId],references: [id],onDelete: Cascade)
+  partyId  Int
+  supplier BusinessParty @relation(fields: [partyId],references: [id])
+  weight   Decimal @db.Decimal(10, 2)
+  rate     Decimal @db.Decimal(10, 2)
+  label    String
+  commissions TripCommission[] @relation("SourceCommission")
 }
 
 model TripDestination {
-  id         Int           @id @default(autoincrement())
-  tripId     Int
-  trip       Trip          @relation(fields: [tripId], references: [id], onDelete: Cascade)
-  
-  partyId    Int
-  seller     BusinessParty @relation(fields: [partyId], references: [id])
-  
-  weight     Decimal       @db.Decimal(10, 2) // Weight (Kg)
-  rate       Decimal       @db.Decimal(10, 2) // Rate (₹/Kg)
-  label      String        // e.g., "Seller A", "Seller B", "Seller C"
+  id       Int    @id @default(autoincrement())
+  tripId   Int
+  trip     Trip   @relation(fields: [tripId],references: [id],onDelete: Cascade)
+  partyId  Int
+  seller   BusinessParty @relation(fields: [partyId],references: [id])
+  weight   Decimal @db.Decimal(10, 2)
+  rate     Decimal @db.Decimal(10, 2)
+  label    String
+  commissions TripCommission[] @relation("DestinationCommission")
 }
 
 model TripCommission {
-  id              Int             @id @default(autoincrement())
-  tripId          Int
-  trip            Trip            @relation(fields: [tripId],references: [id],onDelete: Cascade)
-  agentId         Int
-  agent           Agent           @relation(fields: [agentId],references: [id])
-  role            CommissionRole
-  partyId         Int
-  associatedParty BusinessParty   @relation(fields: [partyId],references: [id])
-  amount          Decimal         @db.Decimal(10, 2)
-  sourceLeg       String
+  id        Int      @id @default(autoincrement())
+  tripId    Int
+  trip      Trip     @relation(fields: [tripId],references: [id],onDelete: Cascade)
+  agentId   Int
+  agent     Agent    @relation(fields: [agentId],references: [id])
+  role      CommissionRole
+  partyId   Int
+  associatedParty BusinessParty @relation(fields: [partyId],references: [id])
+  amount    Decimal  @db.Decimal(10, 2)
+  // Commission belongs to a supplier source OR seller destination
+  sourceId      Int?
+  source        TripSource? @relation("SourceCommission",fields: [sourceId],references: [id],onDelete: Cascade)
+  destinationId Int?
+  destination   TripDestination? @relation("DestinationCommission",fields: [destinationId],references: [id],onDelete: Cascade)
+  createdAt DateTime @default(now())
+  @@index([tripId])
+  @@index([agentId])
+  @@index([partyId])
+  @@index([sourceId])
+  @@index([destinationId])
 }
 
 // ==========================================

@@ -143,36 +143,85 @@ export type UpdateTripDestinationDto = z.infer<
   typeof UpdateTripDestinationSchema
 >;
 
-export const CreateTripCommissionSchema = z.object({
-  agentId: z
-    .number()
-    .int()
-    .positive(),
+export const CreateTripCommissionSchema = z
+  .object({
+    agentId: z
+      .number()
+      .int()
+      .positive(),
 
-  role: z.enum([
-    "SUPPLIER_AGENT",
-    "SELLER_AGENT",
-  ]),
+    role: z.enum([
+      "SUPPLIER_AGENT",
+      "SELLER_AGENT",
+    ]),
 
-  partyId: z
-    .number()
-    .int()
-    .positive(),
+    partyId: z
+      .number()
+      .int()
+      .positive(),
 
-  amount: z
-    .number()
-    .nonnegative("Amount cannot be negative"),
+    amount: z
+      .number()
+      .nonnegative(),
 
-  sourceLeg: z
-    .string()
-    .trim()
-    .min(1, "Source leg is required")
-    .max(100),
-});
+    sourceId: z
+      .number()
+      .int()
+      .positive()
+      .optional(),
 
-export type CreateTripCommissionDto = z.infer<
-  typeof CreateTripCommissionSchema
->;
+    destinationId: z
+      .number()
+      .int()
+      .positive()
+      .optional(),
+  })
+  .superRefine((data, ctx) => {
+    // Supplier commission
+    if (data.role === "SUPPLIER_AGENT") {
+      if (!data.sourceId) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["sourceId"],
+          message:
+            "sourceId is required for supplier commission",
+        });
+      }
+
+      if (data.destinationId) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["destinationId"],
+          message:
+            "destinationId cannot be used for supplier commission",
+        });
+      }
+    }
+
+    // Seller commission
+    if (data.role === "SELLER_AGENT") {
+      if (!data.destinationId) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["destinationId"],
+          message:
+            "destinationId is required for seller commission",
+        });
+      }
+
+      if (data.sourceId) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["sourceId"],
+          message:
+            "sourceId cannot be used for seller commission",
+        });
+      }
+    }
+  });
+
+export type CreateTripCommissionDto =
+  z.infer<typeof CreateTripCommissionSchema>;
 
 export const UpdateTripCommissionSchema = z
   .object({
