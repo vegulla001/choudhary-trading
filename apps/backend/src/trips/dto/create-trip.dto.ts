@@ -223,45 +223,45 @@ export const CreateTripCommissionSchema = z
 export type CreateTripCommissionDto =
   z.infer<typeof CreateTripCommissionSchema>;
 
-export const UpdateTripCommissionSchema = z
-  .object({
-    agentId: z
-      .number()
-      .int()
-      .positive()
-      .optional(),
+export const UpdateTripCommissionSchema = z.object({
+  agentId: z
+    .number()
+    .int()
+    .positive()
+    .optional(),
 
-    role: z
-      .enum([
-        "SUPPLIER_AGENT",
-        "SELLER_AGENT",
-      ])
-      .optional(),
+  role: z
+    .enum([
+      "SUPPLIER_AGENT",
+      "SELLER_AGENT",
+    ])
+    .optional(),
 
-    partyId: z
-      .number()
-      .int()
-      .positive()
-      .optional(),
+  partyId: z
+    .number()
+    .int()
+    .positive()
+    .optional(),
 
-    amount: z
-      .number()
-      .nonnegative("Amount cannot be negative")
-      .optional(),
+  amount: z
+    .number()
+    .nonnegative("Amount cannot be negative")
+    .optional(),
 
-    sourceLeg: z
-      .string()
-      .trim()
-      .min(1)
-      .max(100)
-      .optional(),
-  })
-  .refine(
-    (data) => Object.keys(data).length > 0,
-    {
-      message: "At least one field is required",
-    },
-  );
+  sourceId: z
+    .number()
+    .int()
+    .positive()
+    .nullable()
+    .optional(),
+
+  destinationId: z
+    .number()
+    .int()
+    .positive()
+    .nullable()
+    .optional(),
+});
 
 export type UpdateTripCommissionDto = z.infer<
   typeof UpdateTripCommissionSchema

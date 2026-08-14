@@ -932,6 +932,10 @@ export class TripsService {
     return commission;
   }
 
+  // ==========================================
+  // UPDATE TRIP COMMISSION
+  // ==========================================
+
   async updateCommission(
     tripId: number,
     commissionId: number,
@@ -947,39 +951,144 @@ export class TripsService {
 
     if (!commission) {
       throw new NotFoundException(
-        "Trip commission not found",
+        "Commission not found for this trip",
       );
     }
 
-    if (dto.agentId !== undefined) {
-      const agent =
-        await this.prisma.agent.findUnique({
+    const agentId =
+      dto.agentId ?? commission.agentId;
+
+    const role =
+      dto.role ?? commission.role;
+
+    const partyId =
+      dto.partyId ?? commission.partyId;
+
+    const sourceId =
+      dto.sourceId !== undefined
+        ? dto.sourceId
+        : commission.sourceId;
+
+    const destinationId =
+      dto.destinationId !== undefined
+        ? dto.destinationId
+        : commission.destinationId;
+
+    // ------------------------------------------
+    // CHECK AGENT
+    // ------------------------------------------
+
+    const agent =
+      await this.prisma.agent.findUnique({
+        where: {
+          id: agentId,
+        },
+      });
+
+    if (!agent) {
+      throw new NotFoundException(
+        "Agent not found",
+      );
+    }
+
+    // ------------------------------------------
+    // CHECK BUSINESS PARTY
+    // ------------------------------------------
+
+    const party =
+      await this.prisma.businessParty.findUnique({
+        where: {
+          id: partyId,
+        },
+      });
+
+    if (!party) {
+      throw new NotFoundException(
+        "Business party not found",
+      );
+    }
+
+    // ------------------------------------------
+    // SUPPLIER COMMISSION
+    // ------------------------------------------
+
+    if (role === "SUPPLIER_AGENT") {
+      if (!sourceId) {
+        throw new BadRequestException(
+          "sourceId is required for supplier commission",
+        );
+      }
+
+      if (destinationId) {
+        throw new BadRequestException(
+          "destinationId cannot be used for supplier commission",
+        );
+      }
+
+      const source =
+        await this.prisma.tripSource.findFirst({
           where: {
-            id: dto.agentId,
+            id: sourceId,
+            tripId,
           },
         });
 
-      if (!agent) {
+      if (!source) {
         throw new NotFoundException(
-          "Agent not found",
+          "Trip source not found for this trip",
+        );
+      }
+
+      if (source.partyId !== partyId) {
+        throw new BadRequestException(
+          "Commission party does not match the trip source",
         );
       }
     }
 
-    if (dto.partyId !== undefined) {
-      const party =
-        await this.prisma.businessParty.findUnique({
+    // ------------------------------------------
+    // SELLER COMMISSION
+    // ------------------------------------------
+
+    if (role === "SELLER_AGENT") {
+      if (!destinationId) {
+        throw new BadRequestException(
+          "destinationId is required for seller commission",
+        );
+      }
+
+      if (sourceId) {
+        throw new BadRequestException(
+          "sourceId cannot be used for seller commission",
+        );
+      }
+
+      const destination =
+        await this.prisma.tripDestination.findFirst({
           where: {
-            id: dto.partyId,
+            id: destinationId,
+            tripId,
           },
         });
 
-      if (!party) {
+      if (!destination) {
         throw new NotFoundException(
-          "Business party not found",
+          "Trip destination not found for this trip",
+        );
+      }
+
+      if (
+        destination.partyId !== partyId
+      ) {
+        throw new BadRequestException(
+          "Commission party does not match the trip destination",
         );
       }
     }
+
+    // ------------------------------------------
+    // UPDATE
+    // ------------------------------------------
 
     return this.prisma.tripCommission.update({
       where: {
@@ -987,30 +1096,30 @@ export class TripsService {
       },
 
       data: {
-        ...(dto.agentId !== undefined && {
-          agentId: dto.agentId,
-        }),
-
-        ...(dto.role !== undefined && {
-          role: dto.role,
-        }),
-
-        ...(dto.partyId !== undefined && {
-          partyId: dto.partyId,
-        }),
+        agentId,
+        role,
+        partyId,
 
         ...(dto.amount !== undefined && {
           amount: dto.amount,
         }),
 
-        ...(dto.sourceLeg !== undefined && {
-          sourceLeg: dto.sourceLeg,
-        }),
+        sourceId:
+          role === "SUPPLIER_AGENT"
+            ? sourceId
+            : null,
+
+        destinationId:
+          role === "SELLER_AGENT"
+            ? destinationId
+            : null,
       },
 
       include: {
         agent: true,
         associatedParty: true,
+        source: true,
+        destination: true,
       },
     });
   }
