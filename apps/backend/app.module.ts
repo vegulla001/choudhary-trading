@@ -5,6 +5,7 @@ import { AuthModule } from './src/auth/auth.module';
 import { UsersModule } from './src/users/users.module';
 import { TrucksModule } from './src/trucks/trucks.module';
 import { BusinessPartiesModule } from './src/business-parties/business-parties.module';
+import { AgentsModule } from './src/agents/agents.module';
 
 @Module({
   imports: [
@@ -13,7 +14,8 @@ import { BusinessPartiesModule } from './src/business-parties/business-parties.m
     UsersModule,
     TrucksModule,
     TripsModule,
-    BusinessPartiesModule
+    BusinessPartiesModule,
+    AgentsModule
   ],
   controllers: [],
   providers: [],
