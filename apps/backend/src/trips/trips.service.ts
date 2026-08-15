@@ -275,68 +275,84 @@ export class TripsService {
   // ==========================================
 
   async findOne(id: number) {
-    const trip = await this.prisma.trip.findUnique({
-      where: {
-        id,
-      },
-
-      include: {
-        truck: true,
-
-        createdBy: {
-          select: {
-            id: true,
-            username: true,
-            firstName: true,
-            lastName: true,
-            role: true,
-          },
+    const trip =
+      await this.prisma.trip.findUnique({
+        where: {
+          id,
         },
 
-        updatedBy: {
-          select: {
-            id: true,
-            username: true,
-            firstName: true,
-            lastName: true,
-            role: true,
-          },
-        },
+        include: {
+          truck: true,
 
-        sources: {
-          include: {
-            supplier: true,
+          createdBy: {
+            select: {
+              id: true,
+              username: true,
+              firstName: true,
+              lastName: true,
+              role: true,
+            },
           },
-           orderBy: {
-            id: "asc",
-          },
-        },
 
-        destinations: {
-          include: {
-            seller: true,
+          updatedBy: {
+            select: {
+              id: true,
+              username: true,
+              firstName: true,
+              lastName: true,
+              role: true,
+            },
           },
-           orderBy: {
-            id: "asc",
-          },
-        },
 
-        commissions: {
-          include: {
-            agent: true,
-            associatedParty: true,
-            source: true,
-            destination: true
+          sources: {
+            include: {
+              supplier: true,
+
+              commissions: {
+                include: {
+                  agent: true,
+                },
+              },
+            },
+
+            orderBy: {
+              id: "asc",
+            },
           },
-           orderBy: {
-            id: "asc",
+
+          destinations: {
+            include: {
+              seller: true,
+
+              commissions: {
+                include: {
+                  agent: true,
+                },
+              },
+            },
+
+            orderBy: {
+              id: "asc",
+            },
+          },
+
+          commissions: {
+            include: {
+              agent: true,
+              associatedParty: true,
+            },
+
+            orderBy: {
+              id: "asc",
+            },
           },
         },
-      },
-    });
+      });
 
     if (!trip) {
-      throw new NotFoundException("Trip not found");
+      throw new NotFoundException(
+        "Trip not found",
+      );
     }
 
     return trip;
@@ -2307,26 +2323,17 @@ export class TripsService {
 
     const tripWhere: Prisma.TripWhereInput = {};
 
-    // ------------------------------------------
-    // CREATED BY
-    // ------------------------------------------
-
     if (createdById) {
       tripWhere.createdById = createdById;
     }
-
-    // ------------------------------------------
-    // DATE
-    // ------------------------------------------
 
     if (fromDate || toDate) {
       tripWhere.tripDate = {};
 
       if (fromDate) {
-        tripWhere.tripDate.gte =
-          new Date(
-            `${fromDate}T00:00:00.000Z`,
-          );
+        tripWhere.tripDate.gte = new Date(
+          `${fromDate}T00:00:00.000Z`,
+        );
       }
 
       if (toDate) {
@@ -2343,7 +2350,7 @@ export class TripsService {
     }
 
     // ==========================================
-    // SUPPLIER
+    // SUPPLIER REPORT
     // ==========================================
 
     if (type === "SUPPLIER") {
@@ -2354,6 +2361,7 @@ export class TripsService {
           },
 
           select: {
+            id: true,
             tripId: true,
             partyId: true,
 
@@ -2370,16 +2378,15 @@ export class TripsService {
             weight: true,
             rate: true,
 
-            trip: {
+            commissions: {
               select: {
-                commissions: {
-                  where: {
-                    role: "SUPPLIER_AGENT",
-                  },
+                id: true,
+                amount: true,
 
+                agent: {
                   select: {
-                    partyName: true,
-                    amount: true,
+                    id: true,
+                    name: true,
                   },
                 },
               },
@@ -2400,11 +2407,20 @@ export class TripsService {
 
           trips: Set<number>;
 
-          totalWeight: Prisma.Decimal;
+          weight: Prisma.Decimal;
 
           purchaseValue: Prisma.Decimal;
 
-          commission: Prisma.Decimal;
+          commissions: Prisma.Decimal;
+
+          agents: Map<
+            number,
+            {
+              agentId: number;
+              agentName: string;
+              amount: Prisma.Decimal;
+            }
+          >;
         }
       >();
 
@@ -2415,14 +2431,15 @@ export class TripsService {
 
             trips: new Set<number>(),
 
-            totalWeight:
-              new Prisma.Decimal(0),
+            weight: new Prisma.Decimal(0),
 
             purchaseValue:
               new Prisma.Decimal(0),
 
-            commission:
+            commissions:
               new Prisma.Decimal(0),
+
+            agents: new Map(),
           });
         }
 
@@ -2431,30 +2448,52 @@ export class TripsService {
 
         party.trips.add(row.tripId);
 
-        party.totalWeight =
-          party.totalWeight.add(
-            row.weight,
-          );
+        party.weight =
+          party.weight.add(row.weight);
 
         party.purchaseValue =
           party.purchaseValue.add(
             row.weight.mul(row.rate),
           );
 
-        // Only commissions belonging
-        // to this supplier party
+        // --------------------------------------
+        // COMMISSIONS
+        // --------------------------------------
+
         for (
-          const commission of row.trip.commissions
+          const commission of row.commissions
         ) {
-          if (
-            commission.partyName ===
-            row.partyId
-              .toString()
-          ) {
-            party.commission =
-              party.commission.add(
+          party.commissions =
+            party.commissions.add(
+              commission.amount,
+            );
+
+          const existing =
+            party.agents.get(
+              commission.agent.id,
+            );
+
+          if (existing) {
+            existing.amount =
+              existing.amount.add(
                 commission.amount,
               );
+          } else {
+            party.agents.set(
+              commission.agent.id,
+              {
+                agentId:
+                  commission.agent.id,
+
+                agentName:
+                  commission.agent.name,
+
+                amount:
+                  new Prisma.Decimal(
+                    commission.amount,
+                  ),
+              },
+            );
           }
         }
       }
@@ -2463,9 +2502,9 @@ export class TripsService {
         parties.values(),
       ).map((party) => {
         const averageRate =
-          party.totalWeight.gt(0)
+          party.weight.gt(0)
             ? party.purchaseValue.div(
-                party.totalWeight,
+                party.weight,
               )
             : new Prisma.Decimal(0);
 
@@ -2474,10 +2513,9 @@ export class TripsService {
 
           trips: party.trips.size,
 
-          weight:
-            party.totalWeight
-              .toDecimalPlaces(2)
-              .toString(),
+          weight: party.weight
+            .toDecimalPlaces(2)
+            .toString(),
 
           purchaseValue:
             party.purchaseValue
@@ -2490,15 +2528,29 @@ export class TripsService {
               .toString(),
 
           commission:
-            party.commission
+            party.commissions
               .toDecimalPlaces(2)
               .toString(),
+
+          agents: Array.from(
+            party.agents.values(),
+          ).map((agent) => ({
+            agentId: agent.agentId,
+
+            agentName:
+              agent.agentName,
+
+            amount:
+              agent.amount
+                .toDecimalPlaces(2)
+                .toString(),
+          })),
         };
       });
     }
 
     // ==========================================
-    // SELLER
+    // SELLER REPORT
     // ==========================================
 
     if (type === "SELLER") {
@@ -2509,6 +2561,7 @@ export class TripsService {
           },
 
           select: {
+            id: true,
             tripId: true,
             partyId: true,
 
@@ -2525,16 +2578,15 @@ export class TripsService {
             weight: true,
             rate: true,
 
-            trip: {
+            commissions: {
               select: {
-                commissions: {
-                  where: {
-                    role: "SELLER_AGENT",
-                  },
+                id: true,
+                amount: true,
 
+                agent: {
                   select: {
-                    partyName: true,
-                    amount: true,
+                    id: true,
+                    name: true,
                   },
                 },
               },
@@ -2555,11 +2607,20 @@ export class TripsService {
 
           trips: Set<number>;
 
-          totalWeight: Prisma.Decimal;
+          weight: Prisma.Decimal;
 
           salesValue: Prisma.Decimal;
 
-          commission: Prisma.Decimal;
+          commissions: Prisma.Decimal;
+
+          agents: Map<
+            number,
+            {
+              agentId: number;
+              agentName: string;
+              amount: Prisma.Decimal;
+            }
+          >;
         }
       >();
 
@@ -2570,14 +2631,15 @@ export class TripsService {
 
             trips: new Set<number>(),
 
-            totalWeight:
-              new Prisma.Decimal(0),
+            weight: new Prisma.Decimal(0),
 
             salesValue:
               new Prisma.Decimal(0),
 
-            commission:
+            commissions:
               new Prisma.Decimal(0),
+
+            agents: new Map(),
           });
         }
 
@@ -2586,27 +2648,52 @@ export class TripsService {
 
         party.trips.add(row.tripId);
 
-        party.totalWeight =
-          party.totalWeight.add(
-            row.weight,
-          );
+        party.weight =
+          party.weight.add(row.weight);
 
         party.salesValue =
           party.salesValue.add(
             row.weight.mul(row.rate),
           );
 
+        // --------------------------------------
+        // COMMISSIONS
+        // --------------------------------------
+
         for (
-          const commission of row.trip.commissions
+          const commission of row.commissions
         ) {
-          if (
-            commission.partyName ===
-            row.partyId.toString()
-          ) {
-            party.commission =
-              party.commission.add(
+          party.commissions =
+            party.commissions.add(
+              commission.amount,
+            );
+
+          const existing =
+            party.agents.get(
+              commission.agent.id,
+            );
+
+          if (existing) {
+            existing.amount =
+              existing.amount.add(
                 commission.amount,
               );
+          } else {
+            party.agents.set(
+              commission.agent.id,
+              {
+                agentId:
+                  commission.agent.id,
+
+                agentName:
+                  commission.agent.name,
+
+                amount:
+                  new Prisma.Decimal(
+                    commission.amount,
+                  ),
+              },
+            );
           }
         }
       }
@@ -2615,9 +2702,9 @@ export class TripsService {
         parties.values(),
       ).map((party) => {
         const averageRate =
-          party.totalWeight.gt(0)
+          party.weight.gt(0)
             ? party.salesValue.div(
-                party.totalWeight,
+                party.weight,
               )
             : new Prisma.Decimal(0);
 
@@ -2626,10 +2713,9 @@ export class TripsService {
 
           trips: party.trips.size,
 
-          weight:
-            party.totalWeight
-              .toDecimalPlaces(2)
-              .toString(),
+          weight: party.weight
+            .toDecimalPlaces(2)
+            .toString(),
 
           salesValue:
             party.salesValue
@@ -2642,15 +2728,29 @@ export class TripsService {
               .toString(),
 
           commission:
-            party.commission
+            party.commissions
               .toDecimalPlaces(2)
               .toString(),
+
+          agents: Array.from(
+            party.agents.values(),
+          ).map((agent) => ({
+            agentId: agent.agentId,
+
+            agentName:
+              agent.agentName,
+
+            amount:
+              agent.amount
+                .toDecimalPlaces(2)
+                .toString(),
+          })),
         };
       });
     }
 
     throw new BadRequestException(
-      'Invalid party type',
+      "Invalid party type",
     );
   }
 }
