@@ -21,6 +21,29 @@ export const CreateTripSchema = z.object({
 
 export type CreateTripDto = z.infer<typeof CreateTripSchema>;
 
+export const UpdateTripSchema = z.object({
+  tripDate: z.coerce.date().optional(),
+
+  truckId: z.coerce
+    .number()
+    .int()
+    .positive()
+    .optional(),
+
+  transportAmount: z.coerce
+    .number()
+    .nonnegative()
+    .optional(),
+
+  otherCosts: z.coerce
+    .number()
+    .nonnegative()
+    .optional(),
+});
+
+export type UpdateTripDto =
+  z.infer<typeof UpdateTripSchema>;
+
 export const CreateTripSourceSchema = z.object({
   partyId: z
     .number()

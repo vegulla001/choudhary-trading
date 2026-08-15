@@ -4,6 +4,7 @@ import {
   Delete,
   Get,
   Param,
+  ParseIntPipe,
   Post,
   UseGuards,
 } from "@nestjs/common";
@@ -66,6 +67,14 @@ export class BusinessPartiesController {
   @Get()
   async findAll() {
     return this.businessPartiesService.findAll();
+  }
+
+  @Get(":id/trips")
+  async getTrips(
+    @Param("id", ParseIntPipe)
+    id: number,
+  ) {
+    return this.businessPartiesService.getTrips(id);
   }
 
   // ==========================================

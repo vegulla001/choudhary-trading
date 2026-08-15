@@ -9,6 +9,7 @@ import {
   Post,
   Query,
   Req,
+  UnauthorizedException,
   UseGuards,
 } from "@nestjs/common";
 
@@ -29,6 +30,8 @@ import {
   UpdateTripCommissionSchema,
   UpdateTripDestinationDto,
   UpdateTripDestinationSchema,
+  UpdateTripDto,
+  UpdateTripSchema,
   UpdateTripSourceDto,
   UpdateTripSourceSchema,
 } from "./dto/create-trip.dto";
@@ -509,5 +512,37 @@ export class TripsController {
     id: number,
   ) {
     return this.tripsService.findOne(id);
+  }
+
+  // ==========================================
+  // UPDATE ONE
+  // ==========================================
+
+  @Patch(":id")
+  async update(
+    @Param("id", ParseIntPipe)
+    id: number,
+
+    @Body(
+      new ZodValidationPipe(
+        UpdateTripSchema,
+      ),
+    )
+    dto: UpdateTripDto,
+
+    @Req()
+    req: AuthRequest,
+  ) {
+    if (!req.user) {
+      throw new UnauthorizedException(
+        "Not authenticated",
+      );
+    }
+
+    return this.tripsService.update(
+      id,
+      dto,
+      req.user.id,
+    );
   }
 }

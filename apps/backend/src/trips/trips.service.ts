@@ -5,7 +5,7 @@ import {
 } from "@nestjs/common";
 
 import { PrismaService } from "../prisma/prisma.service";
-import { CreateTripCommissionDto, CreateTripDestinationDto, CreateTripDto, CreateTripSourceDto, DashboardQueryDto, UpdateTripCommissionDto, UpdateTripDestinationDto, UpdateTripSourceDto } from "./dto/create-trip.dto";
+import { CreateTripCommissionDto, CreateTripDestinationDto, CreateTripDto, CreateTripSourceDto, DashboardQueryDto, UpdateTripCommissionDto, UpdateTripDestinationDto, UpdateTripDto, UpdateTripSourceDto } from "./dto/create-trip.dto";
 import { TripQueryDto } from "./dto/trip-query.dto";
 import { PartyType, Prisma } from "@prisma/client";
 import { calculateTripFinancials } from "./utils/financial.utils";
@@ -356,6 +356,111 @@ export class TripsService {
     }
 
     return trip;
+  }
+
+  // ==========================================
+  // UPDATE TRIP
+  // ==========================================
+
+  async update(
+    id: number,
+    dto: UpdateTripDto,
+    userId: number,
+  ) {
+    const existingTrip =
+      await this.prisma.trip.findUnique({
+        where: {
+          id,
+        },
+      });
+
+    if (!existingTrip) {
+      throw new NotFoundException(
+        "Trip not found",
+      );
+    }
+
+    // ------------------------------------------
+    // VERIFY TRUCK IF CHANGED
+    // ------------------------------------------
+
+    if (dto.truckId !== undefined) {
+      const truck =
+        await this.prisma.truck.findUnique({
+          where: {
+            id: dto.truckId,
+          },
+        });
+
+      if (!truck) {
+        throw new BadRequestException(
+          "Truck not found",
+        );
+      }
+    }
+
+    // ------------------------------------------
+    // UPDATE
+    // ------------------------------------------
+
+    return this.prisma.trip.update({
+      where: {
+        id,
+      },
+
+      data: {
+        ...(dto.tripDate !== undefined && {
+          tripDate: dto.tripDate,
+        }),
+
+        ...(dto.truckId !== undefined && {
+          truckId: dto.truckId,
+        }),
+
+        ...(dto.transportAmount !==
+          undefined && {
+          transportAmount:
+            new Prisma.Decimal(
+              dto.transportAmount,
+            ),
+        }),
+
+        ...(dto.otherCosts !==
+          undefined && {
+          otherCosts:
+            new Prisma.Decimal(
+              dto.otherCosts,
+            ),
+        }),
+
+        // IMPORTANT:
+        // Comes from authenticated user,
+        // NOT from request body.
+        updatedById: userId,
+      },
+
+      include: {
+        truck: true,
+
+        createdBy: {
+          select: {
+            id: true,
+            username: true,
+            firstName: true,
+            lastName: true,
+          },
+        },
+
+        updatedBy: {
+          select: {
+            id: true,
+            username: true,
+            firstName: true,
+            lastName: true,
+          },
+        },
+      },
+    });
   }
 
   // ==========================================
