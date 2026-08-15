@@ -266,3 +266,25 @@ export const UpdateTripCommissionSchema = z.object({
 export type UpdateTripCommissionDto = z.infer<
   typeof UpdateTripCommissionSchema
 >;
+
+export const DashboardQuerySchema = z.object({
+  fromDate: z.string().date().optional(),
+
+  toDate: z.string().date().optional(),
+
+  truckId: z.coerce
+    .number()
+    .int()
+    .positive()
+    .optional(),
+
+  createdById: z.coerce
+    .number()
+    .int()
+    .positive()
+    .optional(),
+});
+
+export type DashboardQueryDto = z.infer<
+  typeof DashboardQuerySchema
+>;

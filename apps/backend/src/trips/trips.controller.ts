@@ -23,6 +23,8 @@ import {
   CreateTripSchema,
   CreateTripSourceDto,
   CreateTripSourceSchema,
+  DashboardQueryDto,
+  DashboardQuerySchema,
   UpdateTripCommissionDto,
   UpdateTripCommissionSchema,
   UpdateTripDestinationDto,
@@ -423,6 +425,42 @@ export class TripsController {
     query: TripQueryDto,
   ) {
     return this.tripsService.findAll(query);
+  }
+
+  // ==========================================
+  // DASHBOARD SUMMARY
+  // ==========================================
+
+  @Get("dashboard/summary")
+  async getDashboardSummary(
+    @Query(
+      new ZodValidationPipe(
+        DashboardQuerySchema,
+      ),
+    )
+    query: DashboardQueryDto,
+  ) {
+    return this.tripsService.getDashboardSummary(
+      query,
+    );
+  }
+
+  // ==========================================
+  // DAILY DASHBOARD
+  // ==========================================
+
+  @Get("dashboard/daily")
+  async getDailyDashboard(
+    @Query(
+      new ZodValidationPipe(
+        DashboardQuerySchema,
+      ),
+    )
+    query: DashboardQueryDto,
+  ) {
+    return this.tripsService.getDailyDashboard(
+      query,
+    );
   }
 
   // ==========================================

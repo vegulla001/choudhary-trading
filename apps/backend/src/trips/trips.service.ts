@@ -5,9 +5,10 @@ import {
 } from "@nestjs/common";
 
 import { PrismaService } from "../prisma/prisma.service";
-import { CreateTripCommissionDto, CreateTripDestinationDto, CreateTripDto, CreateTripSourceDto, UpdateTripCommissionDto, UpdateTripDestinationDto, UpdateTripSourceDto } from "./dto/create-trip.dto";
+import { CreateTripCommissionDto, CreateTripDestinationDto, CreateTripDto, CreateTripSourceDto, DashboardQueryDto, UpdateTripCommissionDto, UpdateTripDestinationDto, UpdateTripSourceDto } from "./dto/create-trip.dto";
 import { TripQueryDto } from "./dto/trip-query.dto";
 import { Prisma } from "@prisma/client";
+import { calculateTripFinancials } from "./utils/financial.utils";
 
 @Injectable()
 export class TripsService {
@@ -1479,107 +1480,522 @@ export class TripsService {
       throw new NotFoundException("Trip not found");
     }
 
-    // ------------------------------------------
-    // SUPPLIER PURCHASE TOTAL
-    // ------------------------------------------
-
-    const supplierTotal = trip.sources.reduce(
-      (total, source) => {
-        return (
-          total +
-          Number(source.weight) *
-            Number(source.rate)
-        );
-      },
-      0,
-    );
-
-    // ------------------------------------------
-    // SELLER SALES TOTAL
-    // ------------------------------------------
-
-    const sellerTotal = trip.destinations.reduce(
-      (total, destination) => {
-        return (
-          total +
-          Number(destination.weight) *
-            Number(destination.rate)
-        );
-      },
-      0,
-    );
-
-    // ------------------------------------------
-    // COMMISSION TOTAL
-    // ------------------------------------------
-
-    const commissionTotal =
-      trip.commissions.reduce(
-        (total, commission) => {
-          return (
-            total +
-            Number(commission.amount)
-          );
-        },
-        0,
-      );
-
-    // ------------------------------------------
-    // FIXED COSTS
-    // ------------------------------------------
-
-    const transportAmount =
-      Number(trip.transportAmount);
-
-    const otherCosts =
-      Number(trip.otherCosts);
-
-    // ------------------------------------------
-    // TOTAL EXPENSE
-    // ------------------------------------------
-
-    const totalExpenses =
-      supplierTotal +
-      transportAmount +
-      otherCosts +
-      commissionTotal;
-
-    // ------------------------------------------
-    // GROSS PROFIT
-    // ------------------------------------------
-
-    const grossProfit =
-      sellerTotal - totalExpenses;
-
-    // ------------------------------------------
-    // PROFIT MARGIN
-    // ------------------------------------------
-
-    const profitMargin =
-      sellerTotal > 0
-        ? (grossProfit / sellerTotal) * 100
-        : 0;
+    const financials = calculateTripFinancials(trip);
 
     return {
       tripId: trip.id,
 
       revenue: {
-        sellerSales: sellerTotal,
+        sellerSales:
+          financials.sellerSales.toString(),
       },
 
       expenses: {
-        supplierPurchases: supplierTotal,
-        transport: transportAmount,
-        otherCosts,
-        commissions: commissionTotal,
-        total: totalExpenses,
+        supplierPurchases:
+          financials.supplierPurchases.toString(),
+
+        transport:
+          financials.transport.toString(),
+
+        otherCosts:
+          financials.otherCosts.toString(),
+
+        commissions:
+          financials.commissions.toString(),
+
+        total:
+          financials.totalExpenses.toString(),
       },
 
-      grossProfit,
+      profit: {
+        gross:
+          financials.grossProfit.toString(),
 
-      profitMargin: Number(
-        profitMargin.toFixed(2),
-      ),
+        marginPercent:
+          financials.profitMargin.toString(),
+      },
     };
+  }
+
+  // ==========================================
+  // DASHBOARD SUMMARY
+  // ==========================================
+
+  async getDashboardSummary(
+    query: DashboardQueryDto,
+  ) {
+    const {
+      fromDate,
+      toDate,
+      truckId,
+      createdById,
+    } = query;
+
+    if (
+      fromDate &&
+      toDate &&
+      fromDate > toDate
+    ) {
+      throw new BadRequestException(
+        "fromDate cannot be later than toDate",
+      );
+    }
+
+    const where: Prisma.TripWhereInput = {};
+
+    // ------------------------------------------
+    // TRUCK
+    // ------------------------------------------
+
+    if (truckId) {
+      where.truckId = truckId;
+    }
+
+    // ------------------------------------------
+    // CREATED BY
+    // ------------------------------------------
+
+    if (createdById) {
+      where.createdById = createdById;
+    }
+
+    // ------------------------------------------
+    // DATE RANGE
+    // ------------------------------------------
+
+    if (fromDate || toDate) {
+      where.tripDate = {};
+
+      if (fromDate) {
+        where.tripDate.gte =
+          new Date(`${fromDate}T00:00:00.000Z`);
+      }
+
+      if (toDate) {
+        const endDate = new Date(
+          `${toDate}T00:00:00.000Z`,
+        );
+
+        endDate.setUTCDate(
+          endDate.getUTCDate() + 1,
+        );
+
+        where.tripDate.lt = endDate;
+      }
+    }
+
+    // ------------------------------------------
+    // GET TRIPS
+    // ------------------------------------------
+
+    const trips =
+      await this.prisma.trip.findMany({
+        where,
+
+        select: {
+          id: true,
+          transportAmount: true,
+          otherCosts: true,
+
+          sources: {
+            select: {
+              weight: true,
+              rate: true,
+            },
+          },
+
+          destinations: {
+            select: {
+              weight: true,
+              rate: true,
+            },
+          },
+
+          commissions: {
+            select: {
+              amount: true,
+            },
+          },
+        },
+      });
+
+    // ------------------------------------------
+    // CALCULATE TOTALS
+    // ------------------------------------------
+
+    let supplierPurchases = new Prisma.Decimal(0);
+
+    let sellerSales = new Prisma.Decimal(0);
+
+    let transport = new Prisma.Decimal(0);
+
+    let otherCosts = new Prisma.Decimal(0);
+
+    let commissions = new Prisma.Decimal(0);
+
+    for (const trip of trips) {
+     transport =
+        transport.add(
+          trip.transportAmount,
+        );
+
+      otherCosts =
+        otherCosts.add(
+          trip.otherCosts,
+        );
+
+      for (const source of trip.sources) {
+        supplierPurchases =
+          supplierPurchases.add(
+            source.weight.mul(source.rate),
+          );
+      }
+
+      for (const destination of trip.destinations) {
+        sellerSales =
+          sellerSales.add(
+            destination.weight.mul(
+              destination.rate,
+            ),
+          );
+      }
+
+      for (const commission of trip.commissions) {
+        commissions =
+          commissions.add(
+            commission.amount,
+          );
+      }
+    }
+
+    // ------------------------------------------
+    // TOTAL EXPENSES
+    // ------------------------------------------
+
+    const totalExpenses = 
+    supplierPurchases
+    .add(transport)
+    .add(otherCosts)
+    .add(commissions);
+
+    // ------------------------------------------
+    // PROFIT
+    // ------------------------------------------
+
+    const grossProfit = sellerSales.sub(totalExpenses);
+
+    // ------------------------------------------
+    // MARGIN
+    // ------------------------------------------
+
+    const profitMargin =
+      sellerSales.gt(0)
+    ? grossProfit
+        .div(sellerSales)
+        .mul(100)
+    : new Prisma.Decimal(0);
+
+    return {
+      filters: {
+        fromDate: fromDate ?? null,
+        toDate: toDate ?? null,
+        truckId: truckId ?? null,
+        createdById: createdById ?? null,
+      },
+
+      trips: {
+        count: trips.length,
+      },
+
+      revenue: {
+        sellerSales:
+          sellerSales
+            .toDecimalPlaces(2)
+            .toString(),
+      },
+
+      expenses: {
+        supplierPurchases:
+          supplierPurchases
+            .toDecimalPlaces(2)
+            .toString(),
+
+        transport:
+          transport
+            .toDecimalPlaces(2)
+            .toString(),
+
+        otherCosts:
+          otherCosts
+            .toDecimalPlaces(2)
+            .toString(),
+
+        commissions:
+          commissions
+            .toDecimalPlaces(2)
+            .toString(),
+
+        total:
+          totalExpenses
+            .toDecimalPlaces(2)
+            .toString(),
+      },
+
+      profit: {
+        gross:
+          grossProfit
+            .toDecimalPlaces(2)
+            .toString(),
+
+        marginPercent:
+          profitMargin
+            .toDecimalPlaces(2)
+            .toString(),
+      },
+    };
+  }
+
+  // ==========================================
+  // DAILY DASHBOARD
+  // ==========================================
+
+  async getDailyDashboard(
+    query: DashboardQueryDto,
+  ) {
+    const {
+      fromDate,
+      toDate,
+      truckId,
+      createdById,
+    } = query;
+
+    if (
+      fromDate &&
+      toDate &&
+      fromDate > toDate
+    ) {
+      throw new BadRequestException(
+        "fromDate cannot be later than toDate",
+      );
+    }
+
+    const where: Prisma.TripWhereInput = {};
+
+    // ------------------------------------------
+    // TRUCK FILTER
+    // ------------------------------------------
+
+    if (truckId) {
+      where.truckId = truckId;
+    }
+
+    // ------------------------------------------
+    // USER FILTER
+    // ------------------------------------------
+
+    if (createdById) {
+      where.createdById = createdById;
+    }
+
+    // ------------------------------------------
+    // DATE FILTER
+    // ------------------------------------------
+
+    if (fromDate || toDate) {
+      where.tripDate = {};
+
+      if (fromDate) {
+        where.tripDate.gte =
+          new Date(`${fromDate}T00:00:00.000Z`);
+      }
+
+      if (toDate) {
+        const endDate = new Date(
+          `${toDate}T00:00:00.000Z`,
+        );
+
+        endDate.setUTCDate(
+          endDate.getUTCDate() + 1,
+        );
+
+        where.tripDate.lt = endDate;
+      }
+    }
+
+    // ------------------------------------------
+    // LOAD TRIPS
+    // ------------------------------------------
+
+    const trips =
+      await this.prisma.trip.findMany({
+        where,
+
+        select: {
+          id: true,
+          tripDate: true,
+          transportAmount: true,
+          otherCosts: true,
+
+          sources: {
+            select: {
+              weight: true,
+              rate: true,
+            },
+          },
+
+          destinations: {
+            select: {
+              weight: true,
+              rate: true,
+            },
+          },
+
+          commissions: {
+            select: {
+              amount: true,
+            },
+          },
+        },
+
+        orderBy: {
+          tripDate: "asc",
+        },
+      });
+
+    // ------------------------------------------
+    // GROUP BY DATE
+    // ------------------------------------------
+
+    const daily = new Map<
+      string,
+      {
+        trips: number;
+        supplierPurchases: number;
+        sellerSales: number;
+        transport: number;
+        otherCosts: number;
+        commissions: number;
+      }
+    >();
+
+    for (const trip of trips) {
+      const date = trip.tripDate
+        .toISOString()
+        .slice(0, 10);
+
+      if (!daily.has(date)) {
+        daily.set(date, {
+          trips: 0,
+          supplierPurchases: 0,
+          sellerSales: 0,
+          transport: 0,
+          otherCosts: 0,
+          commissions: 0,
+        });
+      }
+
+      const day = daily.get(date)!;
+
+      day.trips += 1;
+
+      day.transport += Number(
+        trip.transportAmount,
+      );
+
+      day.otherCosts += Number(
+        trip.otherCosts,
+      );
+
+      for (const source of trip.sources) {
+        day.supplierPurchases +=
+          Number(source.weight) *
+          Number(source.rate);
+      }
+
+      for (
+        const destination of trip.destinations
+      ) {
+        day.sellerSales +=
+          Number(destination.weight) *
+          Number(destination.rate);
+      }
+
+      for (
+        const commission of trip.commissions
+      ) {
+        day.commissions += Number(
+          commission.amount,
+        );
+      }
+    }
+
+    // ------------------------------------------
+    // FORMAT RESULT
+    // ------------------------------------------
+
+    return Array.from(
+      daily.entries(),
+    ).map(([date, day]) => {
+      const totalExpenses =
+        day.supplierPurchases +
+        day.transport +
+        day.otherCosts +
+        day.commissions;
+
+      const grossProfit =
+        day.sellerSales -
+        totalExpenses;
+
+      const margin =
+        day.sellerSales > 0
+          ? (grossProfit /
+              day.sellerSales) *
+            100
+          : 0;
+
+      return {
+        date,
+
+        trips: day.trips,
+
+        revenue: {
+          sellerSales: Number(
+            day.sellerSales.toFixed(2),
+          ),
+        },
+
+        expenses: {
+          supplierPurchases: Number(
+            day.supplierPurchases.toFixed(2),
+          ),
+
+          transport: Number(
+            day.transport.toFixed(2),
+          ),
+
+          otherCosts: Number(
+            day.otherCosts.toFixed(2),
+          ),
+
+          commissions: Number(
+            day.commissions.toFixed(2),
+          ),
+
+          total: Number(
+            totalExpenses.toFixed(2),
+          ),
+        },
+
+        profit: {
+          gross: Number(
+            grossProfit.toFixed(2),
+          ),
+
+          marginPercent: Number(
+            margin.toFixed(2),
+          ),
+        },
+      };
+    });
   }
 }
