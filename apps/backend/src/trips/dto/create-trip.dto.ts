@@ -283,6 +283,10 @@ export const DashboardQuerySchema = z.object({
     .int()
     .positive()
     .optional(),
+
+  type: z
+    .enum(["SUPPLIER", "SELLER"])
+    .optional(),
 });
 
 export type DashboardQueryDto = z.infer<

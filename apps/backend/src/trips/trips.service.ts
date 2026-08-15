@@ -7,7 +7,7 @@ import {
 import { PrismaService } from "../prisma/prisma.service";
 import { CreateTripCommissionDto, CreateTripDestinationDto, CreateTripDto, CreateTripSourceDto, DashboardQueryDto, UpdateTripCommissionDto, UpdateTripDestinationDto, UpdateTripSourceDto } from "./dto/create-trip.dto";
 import { TripQueryDto } from "./dto/trip-query.dto";
-import { Prisma } from "@prisma/client";
+import { PartyType, Prisma } from "@prisma/client";
 import { calculateTripFinancials } from "./utils/financial.utils";
 
 @Injectable()
@@ -1997,5 +1997,660 @@ export class TripsService {
         },
       };
     });
+  }
+
+  // ==========================================
+  // DASHBOARD - BY USER
+  // ==========================================
+
+  async getDashboardByUser(
+    query: DashboardQueryDto,
+  ) {
+    const {
+      fromDate,
+      toDate,
+    } = query;
+
+    if (
+      fromDate &&
+      toDate &&
+      fromDate > toDate
+    ) {
+      throw new BadRequestException(
+        "fromDate cannot be later than toDate",
+      );
+    }
+
+    const where: Prisma.TripWhereInput = {};
+
+    // ------------------------------------------
+    // DATE FILTER
+    // ------------------------------------------
+
+    if (fromDate || toDate) {
+      where.tripDate = {};
+
+      if (fromDate) {
+        where.tripDate.gte =
+          new Date(`${fromDate}T00:00:00.000Z`);
+      }
+
+      if (toDate) {
+        const endDate = new Date(
+          `${toDate}T00:00:00.000Z`,
+        );
+
+        endDate.setUTCDate(
+          endDate.getUTCDate() + 1,
+        );
+
+        where.tripDate.lt = endDate;
+      }
+    }
+
+    // ------------------------------------------
+    // LOAD TRIPS
+    // ------------------------------------------
+
+    const trips =
+      await this.prisma.trip.findMany({
+        where,
+
+        select: {
+          id: true,
+          createdById: true,
+
+          createdBy: {
+            select: {
+              id: true,
+              username: true,
+              firstName: true,
+              lastName: true,
+              role: true,
+            },
+          },
+
+          transportAmount: true,
+          otherCosts: true,
+
+          sources: {
+            select: {
+              weight: true,
+              rate: true,
+            },
+          },
+
+          destinations: {
+            select: {
+              weight: true,
+              rate: true,
+            },
+          },
+
+          commissions: {
+            select: {
+              amount: true,
+            },
+          },
+        },
+      });
+
+    // ------------------------------------------
+    // GROUP BY USER
+    // ------------------------------------------
+
+    const users = new Map<
+      number,
+      {
+        user: {
+          id: number;
+          username: string;
+          firstName: string;
+          lastName: string | null;
+          role: string;
+        };
+
+        trips: number;
+
+        supplierPurchases: Prisma.Decimal;
+        sellerSales: Prisma.Decimal;
+        transport: Prisma.Decimal;
+        otherCosts: Prisma.Decimal;
+        commissions: Prisma.Decimal;
+      }
+    >();
+
+    for (const trip of trips) {
+      if (!users.has(trip.createdById)) {
+        users.set(trip.createdById, {
+          user: {
+            id: trip.createdBy.id,
+            username:
+              trip.createdBy.username,
+            firstName:
+              trip.createdBy.firstName,
+            lastName:
+              trip.createdBy.lastName,
+            role: trip.createdBy.role,
+          },
+
+          trips: 0,
+
+          supplierPurchases:
+            new Prisma.Decimal(0),
+
+          sellerSales:
+            new Prisma.Decimal(0),
+
+          transport:
+            new Prisma.Decimal(0),
+
+          otherCosts:
+            new Prisma.Decimal(0),
+
+          commissions:
+            new Prisma.Decimal(0),
+        });
+      }
+
+      const user =
+        users.get(trip.createdById)!;
+
+      user.trips += 1;
+
+      user.transport =
+        user.transport.add(
+          trip.transportAmount,
+        );
+
+      user.otherCosts =
+        user.otherCosts.add(
+          trip.otherCosts,
+        );
+
+      for (const source of trip.sources) {
+        user.supplierPurchases =
+          user.supplierPurchases.add(
+            source.weight.mul(source.rate),
+          );
+      }
+
+      for (
+        const destination of trip.destinations
+      ) {
+        user.sellerSales =
+          user.sellerSales.add(
+            destination.weight.mul(
+              destination.rate,
+            ),
+          );
+      }
+
+      for (
+        const commission of trip.commissions
+      ) {
+        user.commissions =
+          user.commissions.add(
+            commission.amount,
+          );
+      }
+    }
+
+    // ------------------------------------------
+    // FORMAT RESPONSE
+    // ------------------------------------------
+
+    return Array.from(
+      users.values(),
+    ).map((user) => {
+      const totalExpenses =
+        user.supplierPurchases
+          .add(user.transport)
+          .add(user.otherCosts)
+          .add(user.commissions);
+
+      const grossProfit =
+        user.sellerSales.sub(
+          totalExpenses,
+        );
+
+      const margin =
+        user.sellerSales.gt(0)
+          ? grossProfit
+              .div(user.sellerSales)
+              .mul(100)
+          : new Prisma.Decimal(0);
+
+      return {
+        user: user.user,
+
+        trips: user.trips,
+
+        revenue: {
+          sellerSales:
+            user.sellerSales
+              .toDecimalPlaces(2)
+              .toString(),
+        },
+
+        expenses: {
+          supplierPurchases:
+            user.supplierPurchases
+              .toDecimalPlaces(2)
+              .toString(),
+
+          transport:
+            user.transport
+              .toDecimalPlaces(2)
+              .toString(),
+
+          otherCosts:
+            user.otherCosts
+              .toDecimalPlaces(2)
+              .toString(),
+
+          commissions:
+            user.commissions
+              .toDecimalPlaces(2)
+              .toString(),
+
+          total:
+            totalExpenses
+              .toDecimalPlaces(2)
+              .toString(),
+        },
+
+        profit: {
+          gross:
+            grossProfit
+              .toDecimalPlaces(2)
+              .toString(),
+
+          marginPercent:
+            margin
+              .toDecimalPlaces(2)
+              .toString(),
+        },
+      };
+    });
+  }
+
+  // ==========================================
+  // DASHBOARD - BY PARTY
+  // ==========================================
+
+  async getDashboardByParty(
+    query: DashboardQueryDto,
+  ) {
+    const {
+      fromDate,
+      toDate,
+      createdById,
+      type,
+    } = query;
+
+    if (!type) {
+      throw new BadRequestException(
+        'type must be either "SUPPLIER" or "SELLER"',
+      );
+    }
+
+    if (
+      fromDate &&
+      toDate &&
+      fromDate > toDate
+    ) {
+      throw new BadRequestException(
+        "fromDate cannot be later than toDate",
+      );
+    }
+
+    const tripWhere: Prisma.TripWhereInput = {};
+
+    // ------------------------------------------
+    // CREATED BY
+    // ------------------------------------------
+
+    if (createdById) {
+      tripWhere.createdById = createdById;
+    }
+
+    // ------------------------------------------
+    // DATE
+    // ------------------------------------------
+
+    if (fromDate || toDate) {
+      tripWhere.tripDate = {};
+
+      if (fromDate) {
+        tripWhere.tripDate.gte =
+          new Date(
+            `${fromDate}T00:00:00.000Z`,
+          );
+      }
+
+      if (toDate) {
+        const endDate = new Date(
+          `${toDate}T00:00:00.000Z`,
+        );
+
+        endDate.setUTCDate(
+          endDate.getUTCDate() + 1,
+        );
+
+        tripWhere.tripDate.lt = endDate;
+      }
+    }
+
+    // ==========================================
+    // SUPPLIER
+    // ==========================================
+
+    if (type === "SUPPLIER") {
+      const rows =
+        await this.prisma.tripSource.findMany({
+          where: {
+            trip: tripWhere,
+          },
+
+          select: {
+            tripId: true,
+            partyId: true,
+
+            supplier: {
+              select: {
+                id: true,
+                name: true,
+                phone: true,
+                address: true,
+                type: true,
+              },
+            },
+
+            weight: true,
+            rate: true,
+
+            trip: {
+              select: {
+                commissions: {
+                  where: {
+                    role: "SUPPLIER_AGENT",
+                  },
+
+                  select: {
+                    partyName: true,
+                    amount: true,
+                  },
+                },
+              },
+            },
+          },
+        });
+
+      const parties = new Map<
+        number,
+        {
+          party: {
+            id: number;
+            name: string;
+            phone: string | null;
+            address: string | null;
+            type: PartyType;
+          };
+
+          trips: Set<number>;
+
+          totalWeight: Prisma.Decimal;
+
+          purchaseValue: Prisma.Decimal;
+
+          commission: Prisma.Decimal;
+        }
+      >();
+
+      for (const row of rows) {
+        if (!parties.has(row.partyId)) {
+          parties.set(row.partyId, {
+            party: row.supplier,
+
+            trips: new Set<number>(),
+
+            totalWeight:
+              new Prisma.Decimal(0),
+
+            purchaseValue:
+              new Prisma.Decimal(0),
+
+            commission:
+              new Prisma.Decimal(0),
+          });
+        }
+
+        const party =
+          parties.get(row.partyId)!;
+
+        party.trips.add(row.tripId);
+
+        party.totalWeight =
+          party.totalWeight.add(
+            row.weight,
+          );
+
+        party.purchaseValue =
+          party.purchaseValue.add(
+            row.weight.mul(row.rate),
+          );
+
+        // Only commissions belonging
+        // to this supplier party
+        for (
+          const commission of row.trip.commissions
+        ) {
+          if (
+            commission.partyName ===
+            row.partyId
+              .toString()
+          ) {
+            party.commission =
+              party.commission.add(
+                commission.amount,
+              );
+          }
+        }
+      }
+
+      return Array.from(
+        parties.values(),
+      ).map((party) => {
+        const averageRate =
+          party.totalWeight.gt(0)
+            ? party.purchaseValue.div(
+                party.totalWeight,
+              )
+            : new Prisma.Decimal(0);
+
+        return {
+          party: party.party,
+
+          trips: party.trips.size,
+
+          weight:
+            party.totalWeight
+              .toDecimalPlaces(2)
+              .toString(),
+
+          purchaseValue:
+            party.purchaseValue
+              .toDecimalPlaces(2)
+              .toString(),
+
+          averageRate:
+            averageRate
+              .toDecimalPlaces(2)
+              .toString(),
+
+          commission:
+            party.commission
+              .toDecimalPlaces(2)
+              .toString(),
+        };
+      });
+    }
+
+    // ==========================================
+    // SELLER
+    // ==========================================
+
+    if (type === "SELLER") {
+      const rows =
+        await this.prisma.tripDestination.findMany({
+          where: {
+            trip: tripWhere,
+          },
+
+          select: {
+            tripId: true,
+            partyId: true,
+
+            seller: {
+              select: {
+                id: true,
+                name: true,
+                phone: true,
+                address: true,
+                type: true,
+              },
+            },
+
+            weight: true,
+            rate: true,
+
+            trip: {
+              select: {
+                commissions: {
+                  where: {
+                    role: "SELLER_AGENT",
+                  },
+
+                  select: {
+                    partyName: true,
+                    amount: true,
+                  },
+                },
+              },
+            },
+          },
+        });
+
+      const parties = new Map<
+        number,
+        {
+          party: {
+            id: number;
+            name: string;
+            phone: string | null;
+            address: string | null;
+            type: PartyType;
+          };
+
+          trips: Set<number>;
+
+          totalWeight: Prisma.Decimal;
+
+          salesValue: Prisma.Decimal;
+
+          commission: Prisma.Decimal;
+        }
+      >();
+
+      for (const row of rows) {
+        if (!parties.has(row.partyId)) {
+          parties.set(row.partyId, {
+            party: row.seller,
+
+            trips: new Set<number>(),
+
+            totalWeight:
+              new Prisma.Decimal(0),
+
+            salesValue:
+              new Prisma.Decimal(0),
+
+            commission:
+              new Prisma.Decimal(0),
+          });
+        }
+
+        const party =
+          parties.get(row.partyId)!;
+
+        party.trips.add(row.tripId);
+
+        party.totalWeight =
+          party.totalWeight.add(
+            row.weight,
+          );
+
+        party.salesValue =
+          party.salesValue.add(
+            row.weight.mul(row.rate),
+          );
+
+        for (
+          const commission of row.trip.commissions
+        ) {
+          if (
+            commission.partyName ===
+            row.partyId.toString()
+          ) {
+            party.commission =
+              party.commission.add(
+                commission.amount,
+              );
+          }
+        }
+      }
+
+      return Array.from(
+        parties.values(),
+      ).map((party) => {
+        const averageRate =
+          party.totalWeight.gt(0)
+            ? party.salesValue.div(
+                party.totalWeight,
+              )
+            : new Prisma.Decimal(0);
+
+        return {
+          party: party.party,
+
+          trips: party.trips.size,
+
+          weight:
+            party.totalWeight
+              .toDecimalPlaces(2)
+              .toString(),
+
+          salesValue:
+            party.salesValue
+              .toDecimalPlaces(2)
+              .toString(),
+
+          averageRate:
+            averageRate
+              .toDecimalPlaces(2)
+              .toString(),
+
+          commission:
+            party.commission
+              .toDecimalPlaces(2)
+              .toString(),
+        };
+      });
+    }
+
+    throw new BadRequestException(
+      'Invalid party type',
+    );
   }
 }

@@ -464,6 +464,42 @@ export class TripsController {
   }
 
   // ==========================================
+  // DASHBOARD - BY USER
+  // ==========================================
+
+  @Get("dashboard/by-user")
+  async getDashboardByUser(
+    @Query(
+      new ZodValidationPipe(
+        DashboardQuerySchema,
+      ),
+    )
+    query: DashboardQueryDto,
+  ) {
+    return this.tripsService.getDashboardByUser(
+      query,
+    );
+  }
+
+  // ==========================================
+  // DASHBOARD - BY PARTY
+  // ==========================================
+
+  @Get("dashboard/by-party")
+  async getDashboardByParty(
+    @Query(
+      new ZodValidationPipe(
+        DashboardQuerySchema,
+      ),
+    )
+    query: DashboardQueryDto,
+  ) {
+    return this.tripsService.getDashboardByParty(
+      query,
+    );
+  }
+
+  // ==========================================
   // GET ONE
   // ==========================================
 
