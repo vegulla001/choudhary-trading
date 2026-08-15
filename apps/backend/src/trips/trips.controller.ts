@@ -7,6 +7,7 @@ import {
   ParseIntPipe,
   Patch,
   Post,
+  Query,
   Req,
   UseGuards,
 } from "@nestjs/common";
@@ -35,6 +36,7 @@ import { ZodValidationPipe } from "../common/pipes/zod-validation.pipe";
 import { SessionGuard } from "../auth/guards/session.guard";
 
 import { AuthRequest } from "../auth/interfaces/auth-user.interface";
+import { TripQueryDto, TripQuerySchema } from "./dto/trip-query.dto";
 
 @Controller("trips")
 @UseGuards(SessionGuard)
@@ -394,12 +396,33 @@ export class TripsController {
   }
 
   // ==========================================
+  // GET TRIP FINANCIAL SUMMARY
+  // ==========================================
+
+  @Get(":id/financial-summary")
+  async getFinancialSummary(
+    @Param("id", ParseIntPipe)
+    id: number,
+  ) {
+    return this.tripsService.getFinancialSummary(
+      id,
+    );
+  }
+
+  // ==========================================
   // GET ALL
   // ==========================================
 
   @Get()
-  async findAll() {
-    return this.tripsService.findAll();
+  async findAll(
+    @Query(
+      new ZodValidationPipe(
+        TripQuerySchema,
+      ),
+    )
+    query: TripQueryDto,
+  ) {
+    return this.tripsService.findAll(query);
   }
 
   // ==========================================
