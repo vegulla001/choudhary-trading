@@ -42,6 +42,9 @@ import { SessionGuard } from "../auth/guards/session.guard";
 
 import { AuthRequest } from "../auth/interfaces/auth-user.interface";
 import { TripQueryDto, TripQuerySchema } from "./dto/trip-query.dto";
+import { RolesGuard } from "../auth/guards/roles.guard";
+import { Roles } from "../auth/decorators/roles.decorator.ts";
+import { Role } from "@prisma/client";
 
 @Controller("trips")
 @UseGuards(SessionGuard)
@@ -53,7 +56,8 @@ export class TripsController {
   // ==========================================
   // CREATE
   // ==========================================
-
+  @UseGuards(SessionGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.MANAGER, Role.OPERATOR)
   @Post()
   async create(
     @Body(new ZodValidationPipe(CreateTripSchema))
@@ -487,7 +491,8 @@ export class TripsController {
   // ==========================================
   // DASHBOARD - BY PARTY
   // ==========================================
-
+  @UseGuards(SessionGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.MANAGER)
   @Get("dashboard/by-party")
   async getDashboardByParty(
     @Query(
@@ -517,7 +522,8 @@ export class TripsController {
   // ==========================================
   // UPDATE ONE
   // ==========================================
-
+  @UseGuards(SessionGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.MANAGER, Role.OPERATOR)
   @Patch(":id")
   async update(
     @Param("id", ParseIntPipe)
@@ -544,5 +550,15 @@ export class TripsController {
       dto,
       req.user.id,
     );
+  }
+
+  @UseGuards(SessionGuard, RolesGuard)
+  @Roles(Role.ADMIN)
+  @Delete(":id")
+  async remove(
+    @Param("id", ParseIntPipe)
+    id: number,
+  ) {
+    return this.tripsService.remove(id);
   }
 }

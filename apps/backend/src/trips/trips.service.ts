@@ -2858,4 +2858,33 @@ export class TripsService {
       "Invalid party type",
     );
   }
+
+  async remove(id: number) {
+    const trip =
+      await this.prisma.trip.findUnique({
+        where: {
+          id,
+        },
+        select: {
+          id: true,
+        },
+      });
+
+    if (!trip) {
+      throw new NotFoundException(
+        "Trip not found",
+      );
+    }
+
+    await this.prisma.trip.delete({
+      where: {
+        id,
+      },
+    });
+
+    return {
+      message: "Trip deleted successfully",
+      id,
+    };
+  }
 }
