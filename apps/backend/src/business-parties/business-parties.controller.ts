@@ -18,7 +18,10 @@ import {
 
 import { ZodValidationPipe } from "../common/pipes/zod-validation.pipe";
 import { SessionGuard } from "../auth/guards/session.guard";
+import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 
+@ApiTags("Business Parties")
+@ApiBearerAuth()
 @Controller("business-parties")
 @UseGuards(SessionGuard)
 export class BusinessPartiesController {

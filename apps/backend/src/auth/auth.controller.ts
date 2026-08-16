@@ -18,14 +18,72 @@ import { AuthRequest } from "./interfaces/auth-user.interface";
 import { SessionGuard } from "./guards/session.guard";
 import { CurrentUser } from "./decorators/roles.decorator.ts";
 import { ZodValidationPipe } from "../common/pipes/zod-validation.pipe";
+import { ApiBody, ApiTags } from "@nestjs/swagger";
 
+@ApiTags("Authentication")
 @Controller("auth")
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Post("register")
+  @ApiBody({
+    schema: {
+      type: "object",
+      required: [
+        "username",
+        "email",
+        "firstName",
+        "phone",
+        "password",
+      ],
+      properties: {
+        username: {
+          type: "string",
+          example: "operator1",
+          minLength: 3,
+          maxLength: 30,
+        },
+
+        email: {
+          type: "string",
+          format: "email",
+          example: "operator@example.com",
+        },
+
+        firstName: {
+          type: "string",
+          example: "John",
+          minLength: 2,
+          maxLength: 50,
+        },
+
+        lastName: {
+          type: "string",
+          example: "Doe",
+          maxLength: 50,
+        },
+
+        phone: {
+          type: "string",
+          example: "9876543210",
+          minLength: 10,
+          maxLength: 10,
+        },
+
+        password: {
+          type: "string",
+          format: "password",
+          example: "Password123",
+          minLength: 8,
+          maxLength: 100,
+        },
+      },
+    },
+  })
   async register(
-    @Body(new ZodValidationPipe(RegisterSchema))
+    @Body(
+      new ZodValidationPipe(RegisterSchema),
+    )
     dto: RegisterDto,
   ) {
     return this.authService.register(dto);

@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
@@ -1054,6 +1055,26 @@ export class TripsService {
     if (!trip) {
       throw new NotFoundException(
         "Trip not found",
+      );
+    }
+
+    const duplicateCommission =
+      await this.prisma.tripCommission.findFirst({
+        where: {
+          tripId,
+          agentId: dto.agentId,
+          partyId: dto.partyId,
+          role: dto.role,
+
+          ...(dto.sourceId
+            ? { sourceId: dto.sourceId }
+            : { destinationId: dto.destinationId }),
+        },
+      });
+
+    if (duplicateCommission) {
+      throw new ConflictException(
+        "This commission already exists for this trip",
       );
     }
 

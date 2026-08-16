@@ -18,7 +18,10 @@ import {
 } from "./dto/create-agent.dto";
 import { ZodValidationPipe } from "../common/pipes/zod-validation.pipe";
 import { SessionGuard } from "../auth/guards/session.guard";
+import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 
+@ApiTags("Agents")
+@ApiBearerAuth()
 @Controller("agents")
 @UseGuards(SessionGuard)
 export class AgentsController {

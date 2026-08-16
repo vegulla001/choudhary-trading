@@ -45,7 +45,10 @@ import { TripQueryDto, TripQuerySchema } from "./dto/trip-query.dto";
 import { RolesGuard } from "../auth/guards/roles.guard";
 import { Roles } from "../auth/decorators/roles.decorator.ts";
 import { Role } from "@prisma/client";
+import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 
+@ApiTags("Trips")
+@ApiBearerAuth()
 @Controller("trips")
 @UseGuards(SessionGuard)
 export class TripsController {
