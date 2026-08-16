@@ -589,6 +589,11 @@ export class TripsService {
       where: {
         id: dto.partyId,
       },
+      select: {
+        id: true,
+        name: true,
+        type: true,
+      },
     });
 
     if (!party) {
@@ -603,7 +608,7 @@ export class TripsService {
       party.type !== "BOTH"
     ) {
       throw new BadRequestException(
-        "This business party is not a supplier",
+        `${party.name} is not a supplier`,
       );
     }
 
@@ -811,6 +816,9 @@ export class TripsService {
       where: {
         id: tripId,
       },
+      select: {
+        id: true,
+      },
     });
 
     if (!trip) {
@@ -821,6 +829,11 @@ export class TripsService {
       await this.prisma.businessParty.findUnique({
         where: {
           id: dto.partyId,
+        },
+        select: {
+          id: true,
+          name: true,
+          type: true,
         },
       });
 
@@ -835,7 +848,7 @@ export class TripsService {
       party.type !== "BOTH"
     ) {
       throw new BadRequestException(
-        "This business party is not a seller",
+         `${party.name} is not a seller`,
       );
     }
 
@@ -1035,6 +1048,7 @@ export class TripsService {
         where: {
           id: tripId,
         },
+        select: { id: true },
       });
 
     if (!trip) {
@@ -1051,6 +1065,10 @@ export class TripsService {
       await this.prisma.agent.findUnique({
         where: {
           id: dto.agentId,
+        },
+        select: {
+          id: true,
+          name: true,
         },
       });
 
@@ -1069,6 +1087,10 @@ export class TripsService {
         where: {
           id: dto.partyId,
         },
+        select: {
+          id: true,
+          name: true,
+        },
       });
 
     if (!party) {
@@ -1084,13 +1106,30 @@ export class TripsService {
     if (
       dto.role === "SUPPLIER_AGENT"
     ) {
+
+      if (!dto.sourceId) {
+        throw new BadRequestException(
+          "sourceId is required for supplier commission",
+        );
+      }
+
+      if (dto.destinationId) {
+        throw new BadRequestException(
+          "destinationId cannot be used for supplier commission",
+        );
+      }
+
       const source =
-        await this.prisma.tripSource.findFirst({
-          where: {
-            id: dto.sourceId!,
-            tripId,
-          },
-        });
+      await this.prisma.tripSource.findUnique({
+        where: {
+          id: dto.sourceId,
+        },
+        select: {
+          id: true,
+          tripId: true,
+          partyId: true,
+        },
+      });
 
       if (!source) {
         throw new NotFoundException(
@@ -1112,11 +1151,28 @@ export class TripsService {
     if (
       dto.role === "SELLER_AGENT"
     ) {
+      if (!dto.destinationId) {
+        throw new BadRequestException(
+          "destinationId is required for seller commission",
+        );
+      }
+
+      if (dto.sourceId) {
+        throw new BadRequestException(
+          "sourceId cannot be used for seller commission",
+        );
+      }
+
       const destination =
         await this.prisma.tripDestination.findFirst({
           where: {
             id: dto.destinationId!,
             tripId,
+          },
+          select: {
+            id: true,
+            tripId: true,
+            partyId: true,
           },
         });
 
