@@ -91,17 +91,43 @@ export class AuthController {
 
   @Post("login")
   @HttpCode(HttpStatus.OK)
+  @ApiBody({
+    schema: {
+      type: "object",
+      required: ["email", "password"],
+      properties: {
+        email: {
+          type: "string",
+          format: 'email',
+          example: "admin@abc.com",
+        },
+        password: {
+          type: "string",
+          format: "password",
+          example: "Password123",
+        },
+      },
+    },
+  })
   async login(
-    @Body(new ZodValidationPipe(LoginSchema)) dto: LoginDto,
-    @Res({ passthrough: true }) res: Response,
+    @Body(
+      new ZodValidationPipe(LoginSchema),
+    )
+    dto: LoginDto,
+
+    @Res({ passthrough: true })
+    res: Response,
   ) {
-    const result = await this.authService.login(dto);
+    const result =
+      await this.authService.login(dto);
 
     res.cookie("session", result.sessionToken, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
+      secure:
+        process.env.NODE_ENV === "production",
       sameSite: "lax",
-      maxAge: 7 * 24 * 60 * 60 * 1000,
+      maxAge:
+        7 * 24 * 60 * 60 * 1000,
     });
 
     return {

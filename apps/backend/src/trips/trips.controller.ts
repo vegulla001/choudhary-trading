@@ -45,7 +45,7 @@ import { TripQueryDto, TripQuerySchema } from "./dto/trip-query.dto";
 import { RolesGuard } from "../auth/guards/roles.guard";
 import { Roles } from "../auth/decorators/roles.decorator.ts";
 import { Role } from "@prisma/client";
-import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
+import { ApiBearerAuth, ApiBody, ApiOperation, ApiTags } from "@nestjs/swagger";
 
 @ApiTags("Trips")
 @ApiBearerAuth()
@@ -62,12 +62,52 @@ export class TripsController {
   @UseGuards(SessionGuard, RolesGuard)
   @Roles(Role.ADMIN, Role.MANAGER, Role.OPERATOR)
   @Post()
+  @ApiOperation({
+    summary: "Create a trip",
+  })
+  @ApiBody({
+    schema: {
+      type: "object",
+      required: [
+        "tripDate",
+        "truckId",
+      ],
+      properties: {
+        tripDate: {
+          type: "string",
+          format: "date",
+          example: "2026-08-16",
+        },
+
+        truckId: {
+          type: "integer",
+          example: 5,
+        },
+
+        transportAmount: {
+          type: "number",
+          example: 15000,
+        },
+
+        otherCosts: {
+          type: "number",
+          example: 500,
+        },
+      },
+    },
+  })
   async create(
     @Body(new ZodValidationPipe(CreateTripSchema))
     dto: CreateTripDto,
 
     @Req() req: AuthRequest,
   ) {
+    if (!req.user) {
+      throw new UnauthorizedException(
+        "Not authenticated",
+      );
+    }
+
     return this.tripsService.create(
       dto,
       req.user.id,
@@ -528,6 +568,33 @@ export class TripsController {
   @UseGuards(SessionGuard, RolesGuard)
   @Roles(Role.ADMIN, Role.MANAGER, Role.OPERATOR)
   @Patch(":id")
+  @ApiOperation({
+    summary: "Update a trip",
+  })
+  @ApiBody({
+    schema: {
+      type: "object",
+      properties: {
+        tripDate: {
+          type: "string",
+          format: "date",
+          example: "2026-08-16",
+        },
+        truckId: {
+          type: "integer",
+          example: 5,
+        },
+        transportAmount: {
+          type: "number",
+          example: 15000,
+        },
+        otherCosts: {
+          type: "number",
+          example: 500,
+        },
+      },
+    },
+  })
   async update(
     @Param("id", ParseIntPipe)
     id: number,
