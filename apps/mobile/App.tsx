@@ -1,27 +1,15 @@
-/**
- * Sample React Native App
- * https://github.com/facebook/react-native
- *
- * @format
- */
-import { StatusBar, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import * as React from 'react';
+import { NavigationContainer } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { LoginScreen } from './src/screens/login/LoginScreen';
 
-function App() {
+const Stack = createNativeStackNavigator();
 
-  return (
-    <View style={styles.container}>
-      <Text>Hello Arun</Text>
-    </View>
-  );
-}
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor:'white',
-    justifyContent: 'center',
-    alignItems: 'center'
-  },
-});
-
+const App = () => (
+ <NavigationContainer>
+   <Stack.Navigator initialRouteName="Login" screenOptions={{headerShown: false}}>
+     <Stack.Screen name="Login" component={LoginScreen} />
+   </Stack.Navigator>
+ </NavigationContainer>
+);
 export default App;
