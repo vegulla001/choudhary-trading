@@ -1,15 +1,11 @@
-import * as React from 'react';
-import { NavigationContainer } from '@react-navigation/native';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { LoginScreen } from './src/screens/login/LoginScreen';
+import React from 'react';
+import {AuthProvider} from './src/auth/AuthProvider';
+import RootNavigator from './src/navigators/RootNavigator';
 
-const Stack = createNativeStackNavigator();
-
-const App = () => (
- <NavigationContainer>
-   <Stack.Navigator initialRouteName="Login" screenOptions={{headerShown: false}}>
-     <Stack.Screen name="Login" component={LoginScreen} />
-   </Stack.Navigator>
- </NavigationContainer>
-);
-export default App;
+export default function App() {
+  return (
+    <AuthProvider>
+      <RootNavigator />
+    </AuthProvider>
+  );
+}
