@@ -48,9 +48,8 @@ export function AuthProvider({
       }
 
       // Ask backend whether session is still valid
-      const response = await api.get('/me');
-
-      setUser(response.data);
+      const response = await api.get('/auth/me');
+      setUser(response?.data?.data);
       setIsAuthenticated(true);
     } catch (error) {
       // Session exists locally but is no longer valid
@@ -67,15 +66,13 @@ export function AuthProvider({
     email: string,
     password: string,
   ) {
-    const response = await api.post('/login', {
+    const response = await api.post('/auth/login', {
       email,
       password,
     });
 
-    const { sessionId, user } = response.data;
-
+    const { sessionId, user } = response.data?.data;
     await authStorage.saveSession(sessionId);
-
     setUser(user);
     setIsAuthenticated(true);
   }
@@ -83,7 +80,7 @@ export function AuthProvider({
   async function logout() {
     try {
       // Optional: tell backend
-      await api.post('/logout');
+      await api.post('/auth/logout');
     } catch {
       // Even if backend logout fails,
       // clear local session.

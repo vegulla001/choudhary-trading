@@ -121,7 +121,7 @@ export class AuthController {
     const result =
       await this.authService.login(dto);
 
-    res.cookie("session", result.sessionToken, {
+    res.cookie("session", result.sessionId, {
       httpOnly: true,
       secure:
         process.env.NODE_ENV === "production",
@@ -132,6 +132,7 @@ export class AuthController {
 
     return {
       message: result.message,
+      sessionId: result.sessionId,
       user: result.user,
     };
   }

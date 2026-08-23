@@ -113,12 +113,12 @@ export class AuthService {
 
     return {
       message: "Login successful",
-
-      sessionToken: token,
-
+      sessionId: token,
       user: {
         id: user.id,
         username: user.username,
+        firstName: user.firstName,
+        lastName: user.lastName,
         email: user.email,
         phone: user.phone,
         role: user.role,

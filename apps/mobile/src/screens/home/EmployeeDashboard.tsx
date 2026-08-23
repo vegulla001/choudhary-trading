@@ -52,13 +52,13 @@ const EmployeeDashboard: React.FC<EmployeeDashboardProps> = ({
               </Text>
 
               <Text style={styles.greeting}>
-                Hi, {user.firstName + user.lastName}
+                Hi, {user.firstName + " " + user.lastName}
               </Text>
             </View>
 
             <View style={styles.avatar}>
               <Text style={styles.avatarText}>
-                {user.firstName.charAt(0).toUpperCase()}
+                {user.firstName?.charAt(0).toUpperCase()}
               </Text>
             </View>
 

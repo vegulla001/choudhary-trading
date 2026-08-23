@@ -12,13 +12,10 @@ const Stack = createNativeStackNavigator<AppStackParamList>();
 
 export default function AppNavigator() {
   return (
-    <Stack.Navigator>
+    <Stack.Navigator screenOptions={{headerShown: false}}>
       <Stack.Screen
         name="Home"
         component={HomeScreen}
-        options={{
-          title: 'Home',
-        }}
       />
       <Stack.Screen
         name='CreateTrip'
