@@ -11,6 +11,8 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useAuth } from '../../auth/AuthProvider';
+import { LoadingOverlay } from '../../components/loader/Loader';
 
 type LoginScreenProps = {
   onLogin?: (username: string, password: string) => void;
@@ -21,13 +23,28 @@ export const LoginScreen = ({
   onLogin,
   onContactAdmin,
 }: LoginScreenProps) => {
-  const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const {
+      loading,
+      login
+    } = useAuth();
 
-  const handleLogin = () => {
-    onLogin?.(username.trim(), password);
-  };
+  async function handleLogin() {
+    try {
+      // setError('');
+      await login(email, password);
+    } catch (error: any) {
+      console.error(error);
+
+      // setError(
+      //   error?.response?.data?.message ||
+      //     'Login failed. Please try again.',
+      // );
+    }
+  }
+
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -54,9 +71,9 @@ export const LoginScreen = ({
             <View style={styles.field}>
               <Text style={styles.label}>EMAIL</Text>
               <TextInput
-                value={username}
-                onChangeText={setUsername}
-                placeholder="Enter your username"
+                value={email}
+                onChangeText={setEmail}
+                placeholder="Enter your Mail"
                 keyboardType='email-address'
                 textContentType='emailAddress'
                 placeholderTextColor={colors.placeholder}
@@ -131,6 +148,7 @@ export const LoginScreen = ({
           </Text>
         </View>
       </KeyboardAvoidingView>
+      {loading && <LoadingOverlay />}
     </SafeAreaView>
   );
 };

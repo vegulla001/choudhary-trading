@@ -7,12 +7,7 @@ import React, {
 
 import { authStorage } from './authStorage';
 import { api } from '../helper/api';
-
-type User = {
-  id: number;
-  name: string;
-  email?: string;
-};
+import { User } from '../utils/Types';
 
 type AuthContextType = {
   user: User | null;

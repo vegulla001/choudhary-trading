@@ -1,23 +1,34 @@
-// LoginScreen.tsx
+import React from 'react';
+import {View, Text, StyleSheet} from 'react-native';
+import AdminDashboard from './AdminDashboard';
+import EmployeeDashboard from './EmployeeDashboard';
+import { User } from '../../utils/Types';
+import { useAuth } from '../../auth/AuthProvider';
 
-import React, { useState } from 'react';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+const HomeScreen = () => {
+  const { user } = useAuth();
 
+  if (user?.role === 'ADMIN' || user?.role === "MANAGER") {
+    return <AdminDashboard user={user} />;
+  }
 
-export const HomeScreen = () => {
+  if (user?.role === 'OPERATOR') {
+    return <EmployeeDashboard user={user} />;
+  }
 
   return (
-    <>
-        <Text>Welcome ARUN!</Text>
-    </>
+    <View style={styles.errorContainer}>
+      <Text>Invalid user role</Text>
+    </View>
   );
 };
+
+const styles = StyleSheet.create({
+  errorContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+});
+
+export default HomeScreen;

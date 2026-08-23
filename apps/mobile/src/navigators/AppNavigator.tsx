@@ -1,10 +1,11 @@
 import React from 'react';
-import {createNativeStackNavigator} from '@react-navigation/native-stack';
-import { HomeScreen } from '../screens/home/HomeScreen';
+import {createNativeStackNavigator, NativeStackNavigationProp} from '@react-navigation/native-stack';
+import HomeScreen from '../screens/home/HomeScreen';
+import CreateTrip from '../screens/trips/CreateTripScreen';
 
 export type AppStackParamList = {
   Home: undefined;
-  Profile: undefined;
+  CreateTrip: undefined;
 };
 
 const Stack = createNativeStackNavigator<AppStackParamList>();
@@ -17,6 +18,13 @@ export default function AppNavigator() {
         component={HomeScreen}
         options={{
           title: 'Home',
+        }}
+      />
+      <Stack.Screen
+        name='CreateTrip'
+        component={CreateTrip}
+        options={{
+          title: "Create Trip"
         }}
       />
     </Stack.Navigator>
