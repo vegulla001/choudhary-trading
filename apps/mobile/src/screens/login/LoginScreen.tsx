@@ -27,7 +27,7 @@ export const LoginScreen = ({
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const {
-      loading,
+      loader,
       login
     } = useAuth();
 
@@ -148,7 +148,7 @@ export const LoginScreen = ({
           </Text>
         </View>
       </KeyboardAvoidingView>
-      {loading && <LoadingOverlay />}
+      {loader && <LoadingOverlay />}
     </SafeAreaView>
   );
 };

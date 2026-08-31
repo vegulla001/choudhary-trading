@@ -13,6 +13,7 @@ type AuthContextType = {
   user: User | null;
   isAuthenticated: boolean;
   loading: boolean;
+  loader: boolean;
   login: (
     username: string,
     password: string,
@@ -34,6 +35,7 @@ export function AuthProvider({
     useState(false);
 
   const [loading, setLoading] = useState(true);
+  const [loader,setLoader] = useState(false);
 
   useEffect(() => {
     restoreSession();
@@ -66,15 +68,26 @@ export function AuthProvider({
     email: string,
     password: string,
   ) {
-    const response = await api.post('/auth/login', {
-      email,
-      password,
-    });
+    setLoader(true);
+    try {
+      const response = await api.post('/auth/login', {
+        email,
+        password,
+      });
 
-    const { sessionId, user } = response.data?.data;
-    await authStorage.saveSession(sessionId);
-    setUser(user);
-    setIsAuthenticated(true);
+      const { sessionId, user } = response.data?.data;
+      await authStorage.saveSession(sessionId);
+      setUser(user);
+      setIsAuthenticated(true);
+      setLoader(false)
+    } catch (error) {
+      console.log('error',JSON.stringify(error))
+      await authStorage.clearSession();
+      setUser(null);
+      setIsAuthenticated(false);
+      setLoader(false);
+    }
+    
   }
 
   async function logout() {
@@ -98,6 +111,7 @@ export function AuthProvider({
         user,
         isAuthenticated,
         loading,
+        loader,
         login,
         logout,
       }}

@@ -1,17 +1,16 @@
 import React from 'react';
 import {
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   View,
   Pressable,
 } from 'react-native';
-import { User } from '../../utils/Types';
+import { TabParamList, User } from '../../utils/Types';
+import { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-interface AdminDashboardProps {
-  user: User;
-}
+type AdminDashboardProps = BottomTabScreenProps<TabParamList, 'Home'>;
 
 interface StatProps {
   label: string;
@@ -45,7 +44,10 @@ interface ActionButtonProps {
   icon: string;
 }
 
-const AdminDashboard: React.FC<AdminDashboardProps> = ({user}) => {
+const AdminDashboard = ({ route }: AdminDashboardProps) => {
+
+  const {user} = route.params
+
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.container}>

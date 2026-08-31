@@ -7,3 +7,10 @@ export type User = {
   phone: string | null;
   role: "ADMIN" | "MANAGER" | "OPERATOR";
 };
+
+export type TabParamList = {
+  Home: {
+    user: User;
+  };
+  Trips: undefined;
+};

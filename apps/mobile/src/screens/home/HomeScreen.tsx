@@ -4,16 +4,13 @@ import AdminDashboard from './AdminDashboard';
 import EmployeeDashboard from './EmployeeDashboard';
 import { User } from '../../utils/Types';
 import { useAuth } from '../../auth/AuthProvider';
+import { MyTabs } from '../../navigators/HomeBottomNavigator';
 
 const HomeScreen = () => {
   const { user } = useAuth();
 
-  if (user?.role === 'ADMIN' || user?.role === "MANAGER") {
-    return <AdminDashboard user={user} />;
-  }
-
-  if (user?.role === 'OPERATOR') {
-    return <EmployeeDashboard user={user} />;
+  if (user?.role === 'ADMIN' || user?.role === "MANAGER" || user?.role === "OPERATOR") {
+    return <MyTabs user={user} />;
   }
 
   return (

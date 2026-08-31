@@ -1,17 +1,18 @@
 import React from 'react';
 import {
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   View,
   Pressable,
 } from 'react-native';
-import { User } from '../../utils/Types';
+import { TabParamList, User } from '../../utils/Types';
+import { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-interface EmployeeDashboardProps {
-  user: User;
-}
+
+type EmployeeDashboardProps =
+  BottomTabScreenProps<TabParamList, 'Home'>;
 
 interface MetricCardProps {
   title: string;
@@ -31,9 +32,10 @@ interface ActivityProps {
   time: string;
 }
 
-const EmployeeDashboard: React.FC<EmployeeDashboardProps> = ({
-  user,
-}) => {
+const EmployeeDashboard = ({ route }: EmployeeDashboardProps) => {
+
+  const { user } = route.params;
+
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.container}>
@@ -225,8 +227,6 @@ const EmployeeDashboard: React.FC<EmployeeDashboardProps> = ({
 
         </ScrollView>
 
-        <BottomNavigation />
-
       </View>
     </SafeAreaView>
   );
@@ -338,42 +338,6 @@ const Activity: React.FC<ActivityProps> = ({
         {time}
       </Text>
 
-    </View>
-
-  </View>
-);
-
-const BottomNavigation: React.FC = () => (
-  <View style={styles.bottomNav}>
-
-    <View style={styles.navItem}>
-      <Text style={styles.navIcon}>
-        ▦
-      </Text>
-
-      <Text style={styles.activeNav}>
-        Dashboard
-      </Text>
-    </View>
-
-    <View style={styles.navItem}>
-      <Text style={styles.navIcon}>
-        ▤
-      </Text>
-
-      <Text style={styles.navText}>
-        Bill
-      </Text>
-    </View>
-
-    <View style={styles.navItem}>
-      <Text style={styles.navIcon}>
-        ♙
-      </Text>
-
-      <Text style={styles.navText}>
-        Partner
-      </Text>
     </View>
 
   </View>
