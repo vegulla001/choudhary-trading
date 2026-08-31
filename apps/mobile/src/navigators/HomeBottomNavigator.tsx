@@ -9,7 +9,7 @@ const Tab = createBottomTabNavigator<TabParamList>();
 
 export function MyTabs({ user }: { user: User }) {
   return (
-    <Tab.Navigator>
+    <Tab.Navigator screenOptions={{headerShown: false}}>
       <Tab.Screen
         name="Home"
         component={user?.role === "OPERATOR" ? EmployeeDashboard : AdminDashboard}
@@ -21,6 +21,9 @@ export function MyTabs({ user }: { user: User }) {
 
       <Tab.Screen
         name="Trips"
+        options={{
+            tabBarIcon: s => <MaterialDesignIcons name='truck' size={s.size} />
+        }}
         component={CreateTrip}
       />
     </Tab.Navigator>
