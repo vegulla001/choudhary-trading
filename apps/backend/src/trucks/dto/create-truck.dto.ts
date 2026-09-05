@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ApiProperty } from '@nestjs/swagger';
 
 export const CreateTruckSchema = z.object({
   registration: z
@@ -9,3 +10,13 @@ export const CreateTruckSchema = z.object({
 });
 
 export type CreateTruckDto = z.infer<typeof CreateTruckSchema>;
+
+export class CreateTruckSwaggerDto {
+  @ApiProperty({
+    description: 'Truck registration number',
+    example: 'TS09AB1234',
+    minLength: 1,
+    maxLength: 20,
+  })
+  registration!: string;
+}

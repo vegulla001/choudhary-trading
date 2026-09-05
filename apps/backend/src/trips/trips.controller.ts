@@ -24,6 +24,7 @@ import {
   CreateTripSchema,
   CreateTripSourceDto,
   CreateTripSourceSchema,
+  CreateTripSwaggerDto,
   DashboardQueryDto,
   DashboardQuerySchema,
   UpdateTripCommissionDto,
@@ -66,35 +67,7 @@ export class TripsController {
     summary: "Create a trip",
   })
   @ApiBody({
-    schema: {
-      type: "object",
-      required: [
-        "tripDate",
-        "truckId",
-      ],
-      properties: {
-        tripDate: {
-          type: "string",
-          format: "date",
-          example: "2026-08-16",
-        },
-
-        truckId: {
-          type: "integer",
-          example: 5,
-        },
-
-        transportAmount: {
-          type: "number",
-          example: 15000,
-        },
-
-        otherCosts: {
-          type: "number",
-          example: 500,
-        },
-      },
-    },
+    type: CreateTripSwaggerDto,
   })
   async create(
     @Body(new ZodValidationPipe(CreateTripSchema))

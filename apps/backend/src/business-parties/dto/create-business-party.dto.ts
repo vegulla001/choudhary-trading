@@ -1,3 +1,4 @@
+import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { z } from "zod";
 
 export const CreateBusinessPartySchema = z.object({
@@ -25,3 +26,35 @@ export const CreateBusinessPartySchema = z.object({
 export type CreateBusinessPartyDto = z.infer<
   typeof CreateBusinessPartySchema
 >;
+
+export class CreateBusinessPartySwaggerDto {
+  @ApiProperty({
+    description: 'Business party name',
+    example: 'ABC Traders',
+    minLength: 1,
+    maxLength: 100,
+  })
+  name!: string;
+
+  @ApiProperty({
+    description: 'Type of business party',
+    enum: ['SUPPLIER', 'SELLER', 'BOTH'],
+    example: 'SUPPLIER',
+  })
+  type!: 'SUPPLIER' | 'SELLER' | 'BOTH';
+
+  @ApiPropertyOptional({
+    description: '10-digit phone number',
+    example: '9876543210',
+    minLength: 10,
+    maxLength: 10,
+  })
+  phone?: string;
+
+  @ApiPropertyOptional({
+    description: 'Business party address',
+    example: 'Hyderabad, Telangana',
+    maxLength: 500,
+  })
+  address?: string;
+}

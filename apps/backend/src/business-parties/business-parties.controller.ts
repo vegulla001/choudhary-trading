@@ -14,11 +14,12 @@ import { BusinessPartiesService } from "./business-parties.service";
 import {
   CreateBusinessPartyDto,
   CreateBusinessPartySchema,
+  CreateBusinessPartySwaggerDto,
 } from "./dto/create-business-party.dto";
 
 import { ZodValidationPipe } from "../common/pipes/zod-validation.pipe";
 import { SessionGuard } from "../auth/guards/session.guard";
-import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
+import { ApiBearerAuth, ApiBody, ApiOperation, ApiResponse, ApiTags } from "@nestjs/swagger";
 
 @ApiTags("Business Parties")
 @ApiBearerAuth()
@@ -34,6 +35,20 @@ export class BusinessPartiesController {
   // ==========================================
 
   @Post()
+  @ApiOperation({
+    summary: 'Create a business party',
+  })
+  @ApiBody({
+    type: CreateBusinessPartySwaggerDto,
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Business party created successfully',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Invalid business party data',
+  })
   async create(
     @Body(
       new ZodValidationPipe(

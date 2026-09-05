@@ -41,47 +41,118 @@ export class TripsService {
     }
 
     try {
-      return await this.prisma.trip.create({
-        data: {
-          tripDate: dto.tripDate,
-          truckId: dto.truckId,
-          transportAmount: dto.transportAmount,
-          otherCosts: dto.otherCosts,
+      return await this.prisma.$transaction(
+        async (tx) => {
+          const trip = await tx.trip.create({
+            data: {
+              tripDate: new Date(dto.tripDate),
 
-          createdById: userId,
-          updatedById: null,
-        },
+              truckId: dto.truckId,
 
-        include: {
-          truck: true,
+              transportAmount:
+                dto.transportAmount,
 
-          createdBy: {
-            select: {
-              id: true,
-              username: true,
-              email: true,
-              firstName: true,
-              lastName: true,
-              role: true,
+              otherCosts:
+                dto.otherCosts,
+
+              createdById: userId,
+
+              // ------------------------------
+              // SOURCES
+              // ------------------------------
+
+              sources: {
+                create: dto.sources.map(
+                  (source) => ({
+                    partyId: source.partyId,
+                    weight: source.weight,
+                    rate: source.rate,
+                    label: source.label,
+                  }),
+                ),
+              },
+
+              // ------------------------------
+              // DESTINATIONS
+              // ------------------------------
+
+              destinations: {
+                create: dto.destinations.map(
+                  (destination) => ({
+                    partyId:
+                      destination.partyId,
+                    weight:
+                      destination.weight,
+                    rate:
+                      destination.rate,
+                    label:
+                      destination.label,
+                  }),
+                ),
+              },
+
+              // ------------------------------
+              // COMMISSIONS
+              // ------------------------------
+
+              commissions: {
+                create: dto.commissions.map((commission) => ({
+                  amount: commission.amount,
+                  role: commission.role,
+                  agentId: commission.agentId,
+                  partyId: commission.partyId,
+                  sourceId: commission.sourceId,
+                  destinationId: commission.destinationId,
+                })),
+              },
             },
-          },
 
-          updatedBy: {
-            select: {
-              id: true,
-              username: true,
-              email: true,
-              firstName: true,
-              lastName: true,
-              role: true,
+            // ------------------------------
+            // RETURN DATA
+            // ------------------------------
+
+            include: {
+              truck: true,
+
+              createdBy: {
+                select: {
+                  id: true,
+                  username: true,
+                  email: true,
+                  firstName: true,
+                  lastName: true,
+                  role: true,
+                },
+              },
+
+              sources: {
+                include: {
+                  supplier: true,
+                },
+              },
+
+              destinations: {
+                include: {
+                  seller: true,
+                },
+              },
+
+              commissions: true,
             },
-          },
+          });
+
+          return trip;
         },
-      });
+      );
     } catch (error) {
-      console.error("Create trip error:", error);
+      console.error(
+        "Create trip error:",
+        error,
+      );
 
-      throw new BadRequestException("Unable to create trip");
+      throw new BadRequestException(
+        "Unable to create trip",
+      );
     }
   }
 
@@ -98,13 +169,11 @@ export class TripsService {
       fromDate,
       toDate,
       search,
+      sourceId,
+      destinationId
     } = query;
 
-    if (
-      fromDate &&
-      toDate &&
-      fromDate > toDate
-    ) {
+    if (fromDate && toDate && fromDate > toDate) {
       throw new BadRequestException(
         "fromDate cannot be later than toDate",
       );
@@ -129,6 +198,30 @@ export class TripsService {
     }
 
     // ------------------------------------------
+    // SOURCE FILTER
+    // ------------------------------------------
+
+    if (sourceId) {
+      where.sources = {
+        some: {
+          partyId: sourceId,
+        },
+      };
+    }
+
+    // ------------------------------------------
+    // DESTINATION FILTER
+    // ------------------------------------------
+
+    if (destinationId) {
+      where.destinations = {
+        some: {
+          partyId: destinationId,
+        },
+      };
+    }
+
+    // ------------------------------------------
     // DATE FILTER
     // ------------------------------------------
 
@@ -136,8 +229,9 @@ export class TripsService {
       where.tripDate = {};
 
       if (fromDate) {
-        where.tripDate.gte =
-          new Date(`${fromDate}T00:00:00.000Z`);
+        where.tripDate.gte = new Date(
+          `${fromDate}T00:00:00.000Z`,
+        );
       }
 
       if (toDate) {
@@ -159,6 +253,7 @@ export class TripsService {
 
     if (search) {
       where.OR = [
+        // Truck registration
         {
           truck: {
             registration: {
@@ -168,6 +263,7 @@ export class TripsService {
           },
         },
 
+        // Created by username
         {
           createdBy: {
             username: {
@@ -177,6 +273,7 @@ export class TripsService {
           },
         },
 
+        // Created by first name
         {
           createdBy: {
             firstName: {
@@ -186,11 +283,39 @@ export class TripsService {
           },
         },
 
+        // Created by last name
         {
           createdBy: {
             lastName: {
               contains: search,
               mode: "insensitive",
+            },
+          },
+        },
+
+        // Source
+        {
+          sources: {
+            some: {
+              supplier: {
+                name: {
+                  contains: search,
+                  mode: "insensitive",
+                },
+              },
+            },
+          },
+        },
+        // Destination
+        {
+          destinations: {
+            some: {
+              seller: {
+                name: {
+                  contains: search,
+                  mode: "insensitive",
+                },
+              },
             },
           },
         },
@@ -201,8 +326,7 @@ export class TripsService {
     // PAGINATION
     // ------------------------------------------
 
-    const skip =
-      (page - 1) * limit;
+    const skip = (page - 1) * limit;
 
     const [trips, total] =
       await this.prisma.$transaction([
@@ -210,7 +334,6 @@ export class TripsService {
           where,
 
           skip,
-
           take: limit,
 
           orderBy: [
@@ -223,7 +346,15 @@ export class TripsService {
           ],
 
           include: {
+            // ----------------------------------
+            // TRUCK
+            // ----------------------------------
+
             truck: true,
+
+            // ----------------------------------
+            // CREATED BY
+            // ----------------------------------
 
             createdBy: {
               select: {
@@ -234,6 +365,38 @@ export class TripsService {
                 role: true,
               },
             },
+
+            // ----------------------------------
+            // SOURCES
+            // ----------------------------------
+
+            sources: {
+              include: {
+                supplier: true,
+                commissions: true,
+              },
+            },
+
+            // ----------------------------------
+            // DESTINATIONS
+            // ----------------------------------
+
+            destinations: {
+              include: {
+                seller: true,
+                commissions: true,
+              },
+            },
+
+            // ----------------------------------
+            // COMMISSIONS
+            // ----------------------------------
+
+            commissions: true,
+
+            // ----------------------------------
+            // COUNTS
+            // ----------------------------------
 
             _count: {
               select: {
@@ -250,8 +413,13 @@ export class TripsService {
         }),
       ]);
 
-    const totalPages =
-      Math.ceil(total / limit);
+    // ------------------------------------------
+    // PAGINATION RESULT
+    // ------------------------------------------
+
+    const totalPages = Math.ceil(
+      total / limit,
+    );
 
     return {
       data: trips,

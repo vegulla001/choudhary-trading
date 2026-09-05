@@ -1,6 +1,10 @@
 import { z } from "zod";
 
 export const TripQuerySchema = z.object({
+  // ------------------------------------------
+  // PAGINATION
+  // ------------------------------------------
+
   page: z.coerce
     .number()
     .int()
@@ -14,17 +18,49 @@ export const TripQuerySchema = z.object({
     .max(100)
     .default(20),
 
+  // ------------------------------------------
+  // TRUCK FILTER
+  // ------------------------------------------
+
   truckId: z.coerce
     .number()
     .int()
     .positive()
     .optional(),
 
+  // ------------------------------------------
+  // CREATOR FILTER
+  // ------------------------------------------
+
   createdById: z.coerce
     .number()
     .int()
     .positive()
     .optional(),
+
+  // ------------------------------------------
+  // SOURCE FILTER
+  // ------------------------------------------
+
+  sourceId: z.coerce
+    .number()
+    .int()
+    .positive()
+    .optional(),
+
+  // ------------------------------------------
+  // DESTINATION FILTER
+  // ------------------------------------------
+
+  destinationId: z.coerce
+    .number()
+    .int()
+    .positive()
+    .optional(),
+
+  // ------------------------------------------
+  // DATE FILTER
+  // ------------------------------------------
 
   fromDate: z
     .string()
@@ -35,6 +71,10 @@ export const TripQuerySchema = z.object({
     .string()
     .date()
     .optional(),
+
+  // ------------------------------------------
+  // SEARCH
+  // ------------------------------------------
 
   search: z
     .string()
